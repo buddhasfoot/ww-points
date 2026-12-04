@@ -84,11 +84,14 @@
 
   /* ---------- ring ---------- */
   .ring-wrap{display:flex;align-items:center;gap:18px}
+  /* ring + its caption stacked as a column, so the caption sits under the circle */
+  .ring-col{display:flex;flex-direction:column;align-items:center;gap:7px;flex:0 0 auto}
   .ring{position:relative;width:150px;height:150px;flex:0 0 auto}
   .ring svg{transform:rotate(-90deg)}
+  /* the overlay holds only the number — a single grid item, so it is truly centered */
   .ring .center{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
   .ring .num{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
-  .ring .lab{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
+  .ring-col .lab{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px}
   .ring-side{flex:1;min-width:0}
   .ring-side .big{font-size:15px}
   .pill{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding:5px 11px;border-radius:999px;background:var(--chip)}
@@ -355,7 +358,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v10, the page is stale: clear website data and reload">v10</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v11, the page is stale: clear website data and reload">v11</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -394,16 +397,18 @@
     </div>
     <div class="card">
       <div class="ring-wrap">
-        <div class="ring">
-          <svg width="150" height="150" viewBox="0 0 150 150">
-            <circle cx="75" cy="75" r="60" fill="none" stroke="var(--chip)" stroke-width="14"/>
-            <circle id="ringProgress" cx="75" cy="75" r="60" fill="none" stroke="var(--ok)" stroke-width="14"
-              stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="0"/>
-          </svg>
-          <div class="center">
-            <div class="num tabular" id="ringNum">0</div>
-            <div class="lab" id="ringLab">pts left</div>
+        <div class="ring-col">
+          <div class="ring">
+            <svg width="150" height="150" viewBox="0 0 150 150">
+              <circle cx="75" cy="75" r="60" fill="none" stroke="var(--chip)" stroke-width="14"/>
+              <circle id="ringProgress" cx="75" cy="75" r="60" fill="none" stroke="var(--ok)" stroke-width="14"
+                stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="0"/>
+            </svg>
+            <div class="center">
+              <div class="num tabular" id="ringNum">0</div>
+            </div>
           </div>
+          <div class="lab" id="ringLab">pts left today</div>
         </div>
         <div class="ring-side">
           <h3 style="margin-bottom:8px" id="ringDateTitle">Today</h3>
@@ -3377,7 +3382,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '10';
+const APP_VERSION = '11';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
