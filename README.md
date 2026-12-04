@@ -1,5 +1,7 @@
 # WW Logger — WW SmartPoints Tracker
 
+**Live site:** https://buddhasfoot.github.io/ww-points/ (GitHub Pages — push to `main` to deploy)
+
 A phone-first web app that tracks **Weight Watchers SmartPoints**. It **saves your data automatically** on the device and installs as an **iPhone home-screen web app** ("Add to Home Screen") — no account, and nothing is ever sent anywhere.
 
 - Tells you your **daily and weekly** points allowance (an *approximate* target calculator, plus manual override).
