@@ -361,7 +361,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v15, the page is stale: clear website data and reload">v15</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v16, the page is stale: clear website data and reload">v16</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -1999,12 +1999,15 @@ function renderGoalProgress(){
 /* ----- goal plan — points needed to hit the goal by its date -----
    1 kg of body fat ≈ 7700 kcal (≈ 3500 per lb). Required daily deficit =
    kg to lose × 7700 ÷ days left. Maintenance calories use Mifflin‑St Jeor ×
-   the profile's activity factor. Points convert at the calculator.now food
-   formula's base rate (points = calories ÷ 30), so the plan's daily budget
-   = (maintenance − deficit) ÷ 30 and the weekly is ×7 — the 35‑point
-   allowance and activity points sit on top of both. */
+   the profile's activity factor. Points convert at the same scale as the
+   daily target estimate: that estimate is treated as producing WW's typical
+   ~1 lb (500 kcal)/week pace, which gives kcal-per-point =
+   (maintenance − 500) ÷ estimate — so a goal needing the normal pace comes
+   out at ≈ your current estimate, and deviates only when the date demands a
+   faster/slower pace. The 35‑point allowance and activity points sit on top
+   of the weekly number. */
 const KCAL_PER_KG = 7700;
-const KCAL_PER_POINT = 30;                                  // site food formula: calories ÷ 30
+const NORMAL_DEFICIT_KCAL = 500;                // WW's typical ~1 lb/week pace
 const ACTIVITY_TDEE = {sedentary:1.2, light:1.375, moderate:1.55, active:1.725, 'very-active':1.9};
 function maintenanceKcal(kg){
   const p = state.profile;
@@ -2030,12 +2033,15 @@ function goalPlan(){
   plan.totalKcal = toLoseKg*KCAL_PER_KG;
   plan.deficitKcalDay = plan.totalKcal/daysLeft;
   plan.maintKcal = maintenanceKcal(cur);
-  plan.pointsDay = (plan.maintKcal - plan.deficitKcalDay)/KCAL_PER_POINT;
+  plan.estDaily = estimateDaily(state.profile);
+  // kcal per point implied by "your budget produces the typical 1 lb/week pace"
+  plan.kcalPerPoint = Math.max(30, (plan.maintKcal - NORMAL_DEFICIT_KCAL)/plan.estDaily);
+  plan.pointsDay = (plan.maintKcal - plan.deficitKcalDay)/plan.kcalPerPoint;
   plan.clamped = plan.pointsDay < 10;               // extreme pace — floor the budget
   if(plan.clamped) plan.pointsDay = 10;
   plan.pointsWeek = plan.pointsDay*7;
   // reverse projection: at the current daily target, when would the goal be hit?
-  const burn = plan.maintKcal - KCAL_PER_POINT*(state.target.daily||0);
+  const burn = plan.maintKcal - plan.kcalPerPoint*(state.target.daily||0);
   plan.etaDays = burn > 0 ? Math.ceil(plan.totalKcal/burn) : null;
   return plan;
 }
@@ -2055,7 +2061,7 @@ function renderGoalPlan(){
   let html = '<div class="wgoal-meta" style="margin-top:10px"><b>Goal plan</b> — '+toDisp(plan.toLoseKg)+' '+u+' in '+plan.daysLeft+' days ≈ <b>'+toDisp(plan.paceKgWk)+' '+u+'/week</b> to hit '+dateLabel+'</div>';
   html += '<div class="kv"><span>Daily points needed</span><b class="tabular">'+ptsLabel(plan.pointsDay)+'</b></div>';
   html += '<div class="kv"><span>Weekly points needed</span><b class="tabular">'+ptsLabel(plan.pointsWeek)+'</b></div>';
-  html += '<div class="hint" style="padding:2px 4px 0">Weekly = daily × 7; the 35‑point allowance and activity points are bonuses on top. Needs a deficit of ≈ '+Math.round(plan.deficitKcalDay)+' kcal/day (1 kg ≈ 7700 kcal).</div>';
+  html += '<div class="hint" style="padding:2px 4px 0">Weekly = daily × 7; the 35‑point allowance and activity points are bonuses on top. Your goal needs a ≈ '+Math.round(plan.deficitKcalDay)+' kcal/day deficit (1 kg ≈ 7700 kcal), converted at ≈ '+Math.round(plan.kcalPerPoint)+' kcal per point — the rate implied by your '+plan.estDaily+'/day estimate.</div>';
   if(plan.paceKgWk > 0.9) html += '<div class="hint" style="padding:2px 4px 0;color:var(--warn)">⚠️ Faster than the usual safe 0.5–0.9 kg (1–2 lb) per week.</div>';
   if(plan.clamped) html += '<div class="hint" style="padding:2px 4px 0;color:var(--warn)">⚠️ This pace needs an extreme deficit — even 10 points/day may not be enough. Consider a later date.</div>';
   const tgt = state.target.daily||0;
@@ -3533,7 +3539,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '15';
+const APP_VERSION = '16';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
