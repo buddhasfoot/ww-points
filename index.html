@@ -358,7 +358,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v12, the page is stale: clear website data and reload">v12</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v13, the page is stale: clear website data and reload">v13</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -473,7 +473,7 @@
   <section class="view" data-view="you">
     <div class="card">
       <h3>Estimate my target</h3>
-      <p class="hint" style="margin-top:-6px">WW assigns a personal daily target with no public formula. This gives a close estimate — then fine‑tune it below.</p>
+      <p class="hint" style="margin-top:-6px">Estimates your daily target with the same calculations as the calculator.now Weight Watchers calculator — then fine‑tune it below.</p>
       <div class="seg" id="sexSeg">
         <button data-sex="F" class="on">Female</button>
         <button data-sex="M">Male</button>
@@ -486,10 +486,11 @@
         <div class="field">
           <label>Activity</label>
           <select id="pActivity">
-            <option value="sedentary">Sedentary (mostly sitting)</option>
-            <option value="light">Light (1–3 days/wk)</option>
-            <option value="moderate">Moderate (3–5 days/wk)</option>
-            <option value="active">Very active (6–7 days/wk)</option>
+            <option value="sedentary">Sedentary (little to no exercise)</option>
+            <option value="light">Lightly active (1–3 days/wk)</option>
+            <option value="moderate">Moderately active (3–5 days/wk)</option>
+            <option value="active">Active (hard exercise 6–7 days/wk)</option>
+            <option value="very-active">Very active (daily, or physical job)</option>
           </select>
         </div>
       </div>
@@ -513,6 +514,28 @@
         <button data-goal="lose" class="on">Lose weight</button>
         <button data-goal="maintain">Maintain</button>
       </div>
+      <div class="field">
+        <label>Breastfeeding</label>
+        <select id="pBreastfeed">
+          <option value="no">No</option>
+          <option value="exclusively">Yes, exclusively</option>
+          <option value="partially">Yes, partially</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Zero-point foods in your plan</label>
+        <div class="hint" style="margin:-2px 0 4px">More zero-point foods means a slightly lower daily target.</div>
+        <div id="zeroFoods" style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
+          <label class="check"><input type="checkbox" data-zf="fruits" style="width:auto" checked> Fruits</label>
+          <label class="check"><input type="checkbox" data-zf="vegetables" style="width:auto" checked> Non-starchy veggies</label>
+          <label class="check"><input type="checkbox" data-zf="leanProtein" style="width:auto"> Lean protein</label>
+          <label class="check"><input type="checkbox" data-zf="eggs" style="width:auto"> Eggs</label>
+          <label class="check"><input type="checkbox" data-zf="nonfatYogurt" style="width:auto"> Non-fat yogurt</label>
+          <label class="check"><input type="checkbox" data-zf="beans" style="width:auto"> Beans &amp; legumes</label>
+          <label class="check"><input type="checkbox" data-zf="tofu" style="width:auto"> Tofu &amp; tempeh</label>
+          <label class="check"><input type="checkbox" data-zf="wholeGrains" style="width:auto"> Whole grains</label>
+        </div>
+      </div>
       <div class="preview">
         <div>
           <div class="big tabular" id="estDaily">—</div>
@@ -525,16 +548,11 @@
     <div class="card">
       <h3>My target</h3>
       <p class="hint" style="margin-top:-6px">This is what your points are measured against. Edit anytime.</p>
-      <div class="grid2">
-        <div class="field">
-          <label>Daily target</label>
-          <input id="tDaily" type="number" inputmode="numeric" min="1" step="1">
-        </div>
-        <div class="field">
-          <label>Weekly cushion</label>
-          <input id="tCushion" type="number" inputmode="numeric" min="0" step="1">
-        </div>
+      <div class="field">
+        <label>Daily target</label>
+        <input id="tDaily" type="number" inputmode="numeric" min="1" step="1">
       </div>
+      <div class="kv"><span>Weekly allowance</span><b class="tabular">35 + activity pts</b></div>
       <div class="kv"><span>Weekly total</span><b class="tabular" id="tWeekly">—</b></div>
       <div class="kv"><span>Points today</span><b class="tabular" id="tToday">—</b></div>
       <div class="kv"><span>Points this week</span><b class="tabular" id="tWeek">—</b></div>
@@ -827,8 +845,8 @@
       <div class="hint">Activity points earned</div>
     </div>
     <div style="font-size:12px;color:var(--muted);text-align:right">
-      <div>round(min × intensity ÷ 60)</div>
-      <div>Light 1 · Mod 2 · Vig 3</div>
+      <div>(weight × intensity × min) ÷ 20</div>
+      <div>Light ×0.03 · Mod ×0.06 · Vig ×0.10</div>
     </div>
   </div>
   <button class="btn" id="xSave" style="margin-top:8px">Add activity</button>
@@ -1204,8 +1222,9 @@ const COMMON_FOODS = [
 /* ---------- state ---------- */
 const KEY = 'sticky.v1';      // the one browser store this device keeps (auto-saved on every change)
 const DEFAULT = {
-  profile: {sex:'F', age:35, heightUnit:'in', height:65, weightUnit:'lb', weight:150, activity:'light', goal:'lose'},
-  target: {daily:28, cushion:10},
+  profile: {sex:'F', age:35, heightUnit:'in', height:65, weightUnit:'lb', weight:150, activity:'light', goal:'lose',
+            breastfeeding:'no', zeroFoods:['fruits','vegetables']},
+  target: {daily:28},
   weekStartDay: 0,      // 0=Mon (WW default) … 6=Sun
   weightUnit: 'lb',     // check-in display unit; weight stored in kg
   entries: [],          // {id, date:YYYY-MM-DD, meal, name, grams, cal, sat, sug, prot, pts, custom}
@@ -1224,6 +1243,9 @@ const DEFAULT = {
 // Normalize the newer optional keys for old saved files / imports.
 function withNewKeys(o){
   o = o || {};
+  o.profile = o.profile || {};
+  if(!Array.isArray(o.profile.zeroFoods)) o.profile.zeroFoods = ['fruits','vegetables'];
+  if(typeof o.profile.breastfeeding!=='string') o.profile.breastfeeding = 'no';
   o.recipes = Array.isArray(o.recipes) ? o.recipes : [];
   o.backup = Object.assign({enabled:true, intervalDays:7, lastRun:null}, o.backup||{});
   if(typeof o.backup.intervalDays!=='number' || o.backup.intervalDays<1) o.backup.intervalDays = 7;
@@ -1300,24 +1322,52 @@ const WSTART_NAMES = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturd
 function inThisWeek(k){ const s=ymd(startOfWeek(new Date())); const e=ymd(new Date(startOfWeek(new Date()).getTime()+6*864e5)); return k>=s && k<=e; }
 const dowShort = d => 'SMTWTSS'[d.getDay()];
 
-/* ---------- target estimate ---------- */
-function estimateDaily(p){
-  const wLb = p.weightUnit==='kg' ? (+p.weight||0)*2.20462 : (+p.weight||0);
-  const hIn = p.heightUnit==='cm' ? (+p.height||0)/2.54 : (+p.height||0);
-  let base = wLb<150?23 : wLb<175?25 : wLb<200?27 : wLb<225?29 : 31;
-  base += p.sex==='M' ? 2 : 0;
-  base += Math.round((hIn-60)/3);
-  const a=+p.age; let ageAdj=0;
-  if(a<25) ageAdj=1; else if(a>=55) ageAdj=-2; else if(a>=45) ageAdj=-1;
-  const act = {sedentary:0,light:3,moderate:5,active:8}[p.activity] || 0;
-  const goalAdj = p.goal==='maintain' ? 3 : 0;
-  return Math.max(15, base + ageAdj + act + goalAdj);
+/* ---------- target estimate — calculator.now formulas ----------
+   Replicates https://calculator.now/weight-watchers-calculator/ exactly:
+   daily = 23 base, +3 male, +2 weight>90kg (+1 if >70kg), +1 height>180cm,
+   +1 age<30 / −1 age>50, activity +0/+1/+2/+4/+6, breastfeeding +0/+5/+3,
+   minus zero-point category reductions, floor 23. (The site parses a goal
+   weight but never uses it, so neither do we.) The weekly allowance is the
+   site's fixed 35 extra points on top of daily×7. */
+const WEEKLY_ALLOWANCE = 35;                 // site: BASE_WEEKLY_POINTS
+const ZERO_POINT_REDUCTIONS = {fruits:0, vegetables:0, leanProtein:1, eggs:1, nonfatYogurt:1, beans:1, tofu:1, wholeGrains:2};
+const lbsToKg = lbs => (+lbs||0) * 0.453592; // site's exact constant
+// Profile weight in kg (site defaults an empty weight to 70 kg) — used by the
+// daily estimate and by activity points.
+function profileWeightKg(){
+  const p = state.profile;
+  const wKg = (p.weightUnit==='kg') ? (+p.weight||0) : lbsToKg(p.weight);
+  return (wKg>0) ? wKg : 70;
 }
-/* activity points → round(minutes × intensity / 60); Light=1 / Moderate=2 / Vigorous=3 */
-const INTENSITY = { light:1, moderate:2, vigorous:3 };
-const exercisePoints = (minutes, intensity) => Math.max(0, Math.round((+minutes||0) * (INTENSITY[intensity]||0) / 60));
+function estimateDaily(p){
+  let base = 23;
+  if(p.sex==='M') base += 3;
+  const wKg = (p.weightUnit==='kg') ? (+p.weight||0) : lbsToKg(p.weight);
+  const hCm = (p.heightUnit==='cm') ? (+p.height||0) : (+p.height||0)*2.54;
+  if(wKg > 90) base += 2; else if(wKg > 70) base += 1;
+  if(hCm > 180) base += 1;
+  const a = +p.age || 35;
+  if(a < 30) base += 1; else if(a > 50) base -= 1;
+  base += {sedentary:0, light:1, moderate:2, active:4, 'very-active':6}[p.activity] || 0;
+  if(p.breastfeeding==='exclusively') base += 5;
+  else if(p.breastfeeding==='partially') base += 3;
+  const zf = Array.isArray(p.zeroFoods) ? p.zeroFoods : ['fruits','vegetables'];
+  let red = 0;
+  for(const id of zf) red += (ZERO_POINT_REDUCTIONS[id]||0);
+  return Math.max(base - red, 23);
+}
+/* activity points — calculator.now: (weight kg × intensity multiplier × minutes) ÷ 20,
+   rounded to the nearest 0.5; any activity ≥10 min earns at least 1 point. */
+const ACTIVITY_MULTIPLIERS = {light:0.03, moderate:0.06, vigorous:0.10};   // site: light / moderate / high
+const exercisePoints = (minutes, intensity) => {
+  const min = +minutes||0;
+  let pts = (profileWeightKg() * (ACTIVITY_MULTIPLIERS[intensity]||0) * min) / 20;
+  pts = Math.round(pts*2)/2;
+  if(min >= 10 && pts < 1) pts = 1;
+  return pts;
+};
 const exerciseThisWeek = () => sumPoints(state.exercise.filter(e => inThisWeek(e.date)));
-const weeklyTarget = () => (state.target.daily||0)*7 + (state.target.cushion||0) + exerciseThisWeek();
+const weeklyTarget = () => (state.target.daily||0)*7 + WEEKLY_ALLOWANCE + exerciseThisWeek();
 
 /* ---------- stats ---------- */
 const entriesForDay = k => state.entries.filter(e => e.date===k);
@@ -1343,7 +1393,7 @@ function inSelWeek(dateKey){
 }
 const selWeeklyUsed = () => sumPoints(state.entries.filter(e => inSelWeek(e.date)));
 const selExerciseWeek = () => sumPoints(state.exercise.filter(e => inSelWeek(e.date)));
-const selWeeklyTarget = () => (state.target.daily||0)*7 + (state.target.cushion||0) + selExerciseWeek();
+const selWeeklyTarget = () => (state.target.daily||0)*7 + WEEKLY_ALLOWANCE + selExerciseWeek();
 function shiftDay(delta){
   const d = selDayDate();
   d.setDate(d.getDate()+delta);
@@ -1606,7 +1656,9 @@ function renderYou(){
   setSeg($('themeSeg'), 'theme', state.theme, true);
 
   $('tDaily').value = state.target.daily;
-  $('tCushion').value = state.target.cushion;
+  $('pBreastfeed').value = p.breastfeeding || 'no';
+  const zf = Array.isArray(p.zeroFoods) ? p.zeroFoods : ['fruits','vegetables'];
+  [...$('zeroFoods').querySelectorAll('input[data-zf]')].forEach(cb => { cb.checked = zf.includes(cb.getAttribute('data-zf')); });
   if($('weekStart')) $('weekStart').value = String(state.weekStartDay||0);
   updateEstimate();
   updateTargetInfo();
@@ -1614,7 +1666,7 @@ function renderYou(){
 function updateEstimate(){
   const d = estimateDaily(state.profile);
   $('estDaily').textContent = d;
-  $('estWeekly').textContent = d*7 + (state.target.cushion||0);
+  $('estWeekly').textContent = d*7 + WEEKLY_ALLOWANCE;
 }
 function updateTargetInfo(){
   const D = state.target.daily||0;
@@ -1682,7 +1734,7 @@ function pastPeriods(unit, count){
     const ex   = sumPoints(state.exercise.filter(x => x.date>=s && x.date<e));
     const daysInBucket = Math.round((+e - +s)/864e5) + 1;
     let target = (state.target.daily||0) * daysInBucket;
-    if(unit==='weeks') target += (state.target.cushion||0);
+    if(unit==='weeks') target += WEEKLY_ALLOWANCE;
     target += ex;
     out.push({start, end, s, e, used:food, ex, target, remaining:target-food,
       isCurrent:i===0, label:periodLabel(start,end,unit), labelShort:periodLabelShort(start,unit)});
@@ -3298,7 +3350,12 @@ $('btnApplyEst').addEventListener('click', ()=>{ state.target.daily = estimateDa
 
 // target manual
 $('tDaily').addEventListener('input', ()=>{ state.target.daily = +$('tDaily').value || 0; save(); updateTargetInfo(); renderToday(); });
-$('tCushion').addEventListener('input', ()=>{ state.target.cushion = +$('tCushion').value || 0; save(); updateTargetInfo(); renderToday(); });
+// calculator.now estimate inputs: breastfeeding + zero-point plan
+$('pBreastfeed').addEventListener('change', ()=>{ state.profile.breastfeeding = $('pBreastfeed').value; save(); updateEstimate(); });
+$('zeroFoods').addEventListener('change', ()=>{
+  state.profile.zeroFoods = [...$('zeroFoods').querySelectorAll('input[data-zf]:checked')].map(cb=>cb.getAttribute('data-zf'));
+  save(); updateEstimate();
+});
 
 // week start
 if($('weekStart')) $('weekStart').addEventListener('change', ()=>{
@@ -3390,7 +3447,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '12';
+const APP_VERSION = '13';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;

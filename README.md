@@ -4,7 +4,7 @@
 
 A phone-first web app that tracks **Weight Watchers SmartPoints**. It **saves your data automatically** on the device and installs as an **iPhone home-screen web app** ("Add to Home Screen") — no account, and nothing is ever sent anywhere.
 
-- Tells you your **daily and weekly** points allowance (an *approximate* target calculator, plus manual override).
+- Tells you your **daily and weekly** points allowance — the estimate replicates the [calculator.now Weight Watchers calculator](https://calculator.now/weight-watchers-calculator/) formulas (23 base + sex/weight/height/age/activity/breastfeeding adjustments − zero-point category reductions, floor 23; the weekly allowance is a fixed **35** extra points). Manual override is always available.
 - **Calculates SmartPoints for any food** from its nutrition label.
 - **Searches 14,000+ USDA foods** (bundled, on-device) that **fill in and calculate points automatically**; manual entry is always available as a fallback.
 - **Logs real portions** — an **amount selector** (grams, ounces, tablespoons, teaspoons, cups) and a **servings** multiplier scale a food's points to what you actually ate.
@@ -12,7 +12,7 @@ A phone-first web app that tracks **Weight Watchers SmartPoints**. It **saves yo
 - **Scans barcodes** — a 📷 button on the add-food and recipe sheets opens a camera scanner (**ZXing**, offline-capable) that looks up products on **Open Food Facts** by EAN/UPC code and finds calories, saturated fat, sugar, and protein automatically. It scans **live** as you point the camera (first hit wins), or tap **“Scan frame”** to decode a single still (with a thumbnail so you see exactly what was read); manual barcode entry works when offline. The scanner is a pure input: on a hit (or a miss/offline) it hands off to the one shared **Add food** form — pre-filled with the looked-up macros and the product's published serving size, ready to adjust, log, or **save as a reusable food**. From the recipe sheet it instead pushes the scanned item in as one serving-based ingredient.
 - **Finds recipes fast** — a **📖 Recipes** tab in the Foods section lists every recipe you've built, and a **★** star marks your favorites so they float to the top of the list.
 - **Subtracts** food points from your daily & weekly allowance and shows what's **remaining**.
-- **Earns exercise (activity) points** that add to your weekly allowance.
+- **Earns exercise (activity) points** — (weight kg × intensity × minutes) ÷ 20, rounded to the nearest 0.5 (Light ×0.03 · Moderate ×0.06 · Vigorous ×0.10; anything ≥10 min earns at least 1) — added to your weekly allowance.
 - **Picks the start day of your points week** (defaults to Monday, changeable).
 - **Navigates days** on the Today tab — step back or forward, or jump to today, to log to or review a past day.
 - **Views past weeks** — a bar graph of your weekly totals, with dates.
