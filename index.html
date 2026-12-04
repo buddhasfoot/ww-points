@@ -361,7 +361,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v16, the page is stale: clear website data and reload">v16</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v17, the page is stale: clear website data and reload">v17</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -527,7 +527,7 @@
       </div>
       <div class="field">
         <label>Zero-point foods in your plan</label>
-        <div class="hint" style="margin:-2px 0 4px">More zero-point foods means a slightly lower daily target.</div>
+        <div class="hint" style="margin:-2px 0 4px">Checked groups count as zero-point foods. The first eight also lower your daily target, exactly as on calculator.now.</div>
         <div id="zeroFoods" style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
           <label class="check"><input type="checkbox" data-zf="fruits" style="width:auto" checked> Fruits</label>
           <label class="check"><input type="checkbox" data-zf="vegetables" style="width:auto" checked> Non-starchy veggies</label>
@@ -537,6 +537,10 @@
           <label class="check"><input type="checkbox" data-zf="beans" style="width:auto"> Beans &amp; legumes</label>
           <label class="check"><input type="checkbox" data-zf="tofu" style="width:auto"> Tofu &amp; tempeh</label>
           <label class="check"><input type="checkbox" data-zf="wholeGrains" style="width:auto"> Whole grains</label>
+          <label class="check"><input type="checkbox" data-zf="avocados" style="width:auto"> Avocados</label>
+          <label class="check"><input type="checkbox" data-zf="corn" style="width:auto"> Corn &amp; popcorn</label>
+          <label class="check"><input type="checkbox" data-zf="fish" style="width:auto"> Fish &amp; shellfish</label>
+          <label class="check"><input type="checkbox" data-zf="potatoes" style="width:auto"> Potatoes &amp; starchy veggies</label>
         </div>
       </div>
       <div class="preview">
@@ -1143,13 +1147,48 @@ const ZERO_NAMES = new Set(Object.values(ZERO_FOODS).flat().map(n => n.trim().to
 // Budget"). Earned points are derived from the day's logged entries — never stored —
 // so editing or deleting an entry keeps the math honest automatically.
 const VEGGIE_NAMES = new Set((ZERO_FOODS['Non-starchy veggies']||[]).map(n => n.trim().toLowerCase()));
-const veggieEarned = dayKey => state.entries
-  .filter(e => e.date===dayKey && VEGGIE_NAMES.has((e.name||'').trim().toLowerCase())).length;
+const veggieEarned = dayKey => zeroFoodsOn().includes('vegetables')
+  ? state.entries.filter(e => e.date===dayKey && VEGGIE_NAMES.has((e.name||'').trim().toLowerCase())).length
+  : 0;
 // Per-category footnotes shown under the Foods-tab heading.
 const ZERO_CAT_HINTS = {
   'Brown Rice, Quinoa & Other Whole Grains': 'Quick-cooking barley is pearled, which disqualifies it from being a ZeroPoint food.',
   'Non-starchy veggies': 'All these non-starchy veggies have Points®-earning potential! For every one-cup serving (roughly one handful), raw or cooked, you can earn 1 Points value to your daily Budget.'
 };
+/* ---------- zero-point gating ----------
+   A curated food is only logged at 0 pts while its group is checked in
+   "Zero-point foods in your plan" (You → Estimate my target). The site's 8
+   groups use the site's keys; the remaining official categories get their own
+   keys — checking them makes those foods zero, though WW only lowers the
+   daily target for its own 8. Oats and whole-grain pasta count as whole
+   grains; cottage cheese rides with the non-fat yogurt group. */
+const ZERO_CAT_KEY = {
+  'Fruits':'fruits',
+  'Non-starchy veggies':'vegetables',
+  'Poultry':'leanProtein',
+  'Eggs':'eggs',
+  'Yogurt & Cottage Cheese':'nonfatYogurt',
+  'Beans, Peas & Lentils':'beans',
+  'Tofu & Tempeh':'tofu',
+  'Brown Rice, Quinoa & Other Whole Grains':'wholeGrains',
+  'Oats & Oatmeal':'wholeGrains',
+  'Pasta & Noodles':'wholeGrains',
+  'Avocados':'avocados',
+  'Corn & Popcorn':'corn',
+  'Fish & Shellfish':'fish',
+  'Potatoes & Starchy Veggies':'potatoes'
+};
+const ZERO_NAME_KEY = new Map();
+for(const cat in ZERO_FOODS) for(const n of ZERO_FOODS[cat]) ZERO_NAME_KEY.set(n.trim().toLowerCase(), ZERO_CAT_KEY[cat]||'');
+function zeroFoodsOn(){
+  const p = state.profile;
+  return Array.isArray(p.zeroFoods) ? p.zeroFoods : ['fruits','vegetables'];
+}
+function isZeroCatOn(cat){ return zeroFoodsOn().includes(ZERO_CAT_KEY[cat]||''); }
+function isZeroFoodOn(name){
+  const k = ZERO_NAME_KEY.get((name||'').trim().toLowerCase());
+  return !!k && zeroFoodsOn().includes(k);
+}
 
 /* ---------- Common foods (approx. per-serving macros) ---------- */
 const COMMON_FOODS = [
@@ -1410,7 +1449,7 @@ function findFood(name){
   if(!k) return null;
   const c = COMMON_FOODS.find(f => f.name.toLowerCase()===k);
   if(c) return c;
-  if(ZERO_NAMES.has(k)) return {points:0, zero:true};
+  if(ZERO_NAMES.has(k) && isZeroFoodOn(k)) return {points:0, zero:true};
   const cu = state.custom.find(f => f.name.toLowerCase()===k);
   if(cu) return cu;
   return null;
@@ -1600,7 +1639,9 @@ function renderFoods(){
   // 2) curated lists (zero / common / favorites / custom), filtered by the query
   if(F==='all' || F==='zero'){
     for(const cat in ZERO_FOODS){
-      const items = ZERO_FOODS[cat].filter(match).map(n=>({name:n, zero:true, kind:'zero'}));
+      if(F==='zero' && !isZeroCatOn(cat)) continue;   // the 0‑point filter shows only what is zero right now
+      const on = isZeroCatOn(cat);
+      const items = ZERO_FOODS[cat].filter(match).map(n=>({name:n, zero:on, kind:on?'zero':'name'}));
       out += section(cat, items, ZERO_CAT_HINTS[cat]||'');
     }
   }
@@ -2325,7 +2366,10 @@ function prefillFromName(name){
     $('addCal').value = f.cal; $('addSat').value = f.sat; $('addSug').value = f.sug; $('addProt').value = f.prot;
   }else{
     setMode('known');
-    $('addKnownPts').value = (f && f.points!=null) ? f.points : 0;
+    // An off-plan zero food arrives with no data: leave the field blank so a
+    // forgotten tap can't log it as 0 by accident (saveEntry blocks empty).
+    $('addKnownPts').value = (f && f.points!=null) ? f.points
+      : (ZERO_NAMES.has(name.trim().toLowerCase()) && !isZeroFoodOn(name) ? '' : 0);
   }
   // curated / known foods use servings, not the USDA grams control
   sheetFood = null;
@@ -2358,7 +2402,10 @@ function updateAddSuggestions(){
   for(const cat in ZERO_FOODS){
     for(const n of ZERO_FOODS[cat]){
       if(out.length >= 12) break;
-      if(n.toLowerCase().includes(q)) push({name:n, sub:cat, right:'0 pts', zero:true, kind:'zero'});
+      if(n.toLowerCase().includes(q)){
+        const on = isZeroCatOn(cat);
+        push({name:n, sub:cat, right: on ? '0 pts' : '—', zero:on, kind:'zero'});
+      }
     }
   }
   for(const f of COMMON_FOODS){
@@ -2455,6 +2502,10 @@ function renderQuickChips(){
   $('quickChips').innerHTML = chips.join('') || '<span class="hint">Star foods in the Foods tab for quick add.</span>';
 }
 function saveEntry(){
+  if(sheetMode==='known' && ($('addKnownPts').value||'').trim()===''){
+    toast('Enter the points for this food — it isn’t in your zero-point plan');
+    return;
+  }
   const name = ($('addName').value||'').trim() || 'Untitled';
   const meal = $('addMeal').value;
   const date = $('addDate').value || todayKey();
@@ -2502,6 +2553,7 @@ function deleteEntry(id){
 let currentFilter = 'all';
 let selDayKey = null;   // null = today; a 'YYYY-MM-DD' string when browsing other days on the Today tab
 function addZero(name){
+  if(!isZeroFoodOn(name)){ openSheet(name, false); toast(name + ' isn’t in your zero-point plan — log it with its points'); return; }
   const e = {id:uid(), name, meal:'Snack', date:todayKey(), time:new Date().toISOString(), points:0};
   state.entries.push(e);
   state.recent = [name, ...state.recent.filter(n=>n.toLowerCase()!==name.toLowerCase())].slice(0,8);
@@ -2528,8 +2580,8 @@ function matchRecipeFood(name){
   const nm = (name||'').trim();
   if(!nm) return null;
   const low = nm.toLowerCase();
-  // 1) curated "zero" foods
-  if(ZERO_NAMES.has(low)) return {zero:true, perServing:0, name:nm};
+  // 1) curated "zero" foods — only while their group is in the zero-point plan
+  if(ZERO_NAMES.has(low) && isZeroFoodOn(nm)) return {zero:true, perServing:0, name:nm};
   // 2) saved custom foods — per-serving macros (recompute), or a fixed points value
   for(const f of state.custom){
     if(f && f.name && f.name.toLowerCase()===low){
@@ -3286,6 +3338,10 @@ $('addSaveRecipe').addEventListener('click', ()=>{
   // share #scrim, so the main sheet must be dismissed before the recipe opens.
   const name = ($('addName').value||'').trim();
   if(!name){ toast('Enter a food name first'); return; }
+  if(sheetMode==='known' && ($('addKnownPts').value||'').trim()===''){
+    toast('Enter the points for this food — it isn’t in your zero-point plan');
+    return;
+  }
   let row;
   if(sheetMode==='known'){
     const pts = Math.max(0, Math.round((+$('addKnownPts').value||0)*2)/2);
@@ -3436,7 +3492,7 @@ $('tDaily').addEventListener('input', ()=>{ state.target.daily = +$('tDaily').va
 $('pBreastfeed').addEventListener('change', ()=>{ state.profile.breastfeeding = $('pBreastfeed').value; save(); updateEstimate(); });
 $('zeroFoods').addEventListener('change', ()=>{
   state.profile.zeroFoods = [...$('zeroFoods').querySelectorAll('input[data-zf]:checked')].map(cb=>cb.getAttribute('data-zf'));
-  save(); updateEstimate();
+  save(); updateEstimate(); renderFoods(); renderToday();
 });
 
 // week start
@@ -3539,7 +3595,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '16';
+const APP_VERSION = '17';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
