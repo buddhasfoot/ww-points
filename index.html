@@ -254,6 +254,10 @@
   #addGramsWrap{display:none}
   .field .gmeta{font-size:12px;color:var(--muted);margin-top:5px}
   .field .gmeta b{color:var(--ink);font-variant-numeric:tabular-nums}
+  /* live food-search suggestions under the add-sheet name field */
+  .sugg{margin-top:8px;max-height:236px;overflow-y:auto;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+  .sugg .food-row{padding:9px 10px}
+  .sugg .food-row:active{background:color-mix(in srgb,var(--accent) 10%,transparent)}
   /* amount row: grams input + a compact unit selector that wraps under on narrow phones */
   .amount-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .amount-row input{flex:1 1 110px;width:auto;min-width:96px}
@@ -351,7 +355,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v9, the page is stale: clear website data and reload">v9</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v10, the page is stale: clear website data and reload">v10</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -719,6 +723,7 @@
   <div class="field">
     <label>Food name</label>
     <input id="addName" type="text" placeholder="e.g. Grilled chicken" autocomplete="off">
+    <div id="addSugg" class="sugg hide"></div>
   </div>
   <div class="grid2">
     <div class="field"><label>When</label><input id="addDate" type="date"></div>
@@ -2145,6 +2150,7 @@ function deleteActivity(id){
 }
 
 function resetSheet(){
+  hideAddSuggestions();
   setMode('nutrition');
   sheetFood = null;
   $('addName').value=''; $('addServings').value='1';
@@ -2184,6 +2190,58 @@ function prefillFromName(name){
   $('addServingsWrap').style.display = '';
   $('addFoodMeta').textContent = '';
   updateAddPreview();
+}
+/* ---------- add-sheet live food search ----------
+   Suggestions under the name field while typing: the user's own lists first
+   (ZeroPoint foods, common foods, saved custom foods), then the USDA database
+   to fill the remaining slots. Tapping a row fills the sheet exactly like the
+   corresponding Foods-tab action: USDA rows go through openSheetFromFood (grams
+   control + per-100g rescale), curated/common/custom through prefillFromName. */
+function hideAddSuggestions(){
+  const s = $('addSugg');
+  if(s){ s.classList.add('hide'); s.innerHTML=''; }
+}
+function updateAddSuggestions(){
+  const s = $('addSugg');
+  if(!s) return;
+  const q = ($('addName').value||'').trim().toLowerCase();
+  if(q.length < 2){ hideAddSuggestions(); return; }
+  const out = [];
+  const seen = new Set();
+  const push = r => {
+    const k = r.name.toLowerCase();
+    if(out.length < 12 && !seen.has(k)){ seen.add(k); out.push(r); }
+  };
+  for(const cat in ZERO_FOODS){
+    for(const n of ZERO_FOODS[cat]){
+      if(out.length >= 12) break;
+      if(n.toLowerCase().includes(q)) push({name:n, sub:cat, right:'0 pts', zero:true, kind:'zero'});
+    }
+  }
+  for(const f of COMMON_FOODS){
+    if(out.length >= 12) break;
+    if(f.name.toLowerCase().includes(q)) push({name:f.name, sub:'', right:ptsLabel(smartPoints(f.cal,f.sat,f.sug,f.prot))+' pts', kind:'name'});
+  }
+  for(const f of state.custom){
+    if(out.length >= 12) break;
+    if(f.name.toLowerCase().includes(q)) push({name:f.name, sub:'', zero:!!f.zero,
+      right: f.zero ? '0 pts' : (f.points!=null ? ptsLabel(f.points)+' pts' : '—'), kind:'name'});
+  }
+  if(out.length < 12 && FOOD_LOW.length){
+    for(const i of searchDB(q, 12-out.length)){
+      const row = FOODS[i];
+      push({name:row[1], sub:foodSub(row), kind:'db', db:i,
+        right:ptsLabel(foodPointsForGrams(foodPer100(row), foodDefaultG(row)))+' pts'});
+    }
+  }
+  if(!out.length){ hideAddSuggestions(); return; }
+  s.innerHTML = out.map(r =>
+    '<div class="food-row" data-sugg-name="'+esc(r.name)+'"'+(r.kind==='db'?' data-sugg-db="'+r.db+'"':'')+'>'+
+      '<div class="fn'+(r.sub?' has-sub':'')+'"><span class="fn-name">'+esc(r.name)+'</span>'+
+        (r.sub?'<span class="sub">'+esc(r.sub)+'</span>':'')+'</div>'+
+      '<span class="fp'+(r.zero?' zero':'')+'">'+r.right+'</span>'+
+    '</div>').join('');
+  s.classList.remove('hide');
 }
 // Open the sheet pre-filled from a USDA database row, with a grams amount control.
 function applySheetFoodGrams(){
@@ -3101,6 +3159,17 @@ $('addServings').addEventListener('input', updateAddPreview);
 $('addGrams').addEventListener('input', applySheetFoodGrams);
 $('addUnitSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) onAddUnitChange(b.getAttribute('data-u')); });
 $('quickChips').addEventListener('click', e=>{ const b=e.target.closest('[data-quick]'); if(b) prefillFromName(b.getAttribute('data-quick')); });
+// live food search under the name field
+$('addName').addEventListener('input', updateAddSuggestions);
+$('addSugg').addEventListener('click', e=>{
+  const row = e.target.closest('[data-sugg-name]');
+  if(!row) return;
+  const name = row.getAttribute('data-sugg-name');
+  const db = row.getAttribute('data-sugg-db');
+  hideAddSuggestions();
+  if(db!=null) openSheetFromFood(+db);   // USDA row: reopen the sheet with the grams control
+  else prefillFromName(name);            // curated/common/custom: fill name + macros or points
+});
 
 // recipe sheet live
 $('rAddIng').addEventListener('click', ()=>{ recipeDraft.push(blankIng()); renderRecipeRows(); });
@@ -3308,7 +3377,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '9';
+const APP_VERSION = '10';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
