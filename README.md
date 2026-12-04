@@ -18,7 +18,7 @@ A phone-first web app that tracks **Weight Watchers SmartPoints**. It **saves yo
 - **Views past weeks** — a bar graph of your weekly totals, with dates.
 - **Configurable trend ranges** — the trend charts span **days, weeks, months, or years**, as many periods as you like.
 - **Checks in your weight**, charts it over time, and tracks progress toward a **goal weight** — plus **BMI** and **ideal-weight** calculators.
-- Ships with a **0‑point foods** list (WW "Green List" style) and lets you add your own.
+- Ships with the **official WW ZeroPoint Foods list** (14 categories, 300+ foods) and lets you add your own. **Non-starchy veggies earn points:** every serving logged adds **+1 pt to your daily budget**.
 - **Reminds you to back up** — an optional weekly popup can auto-write a copy of all your data to a folder, so a new device or a cleared phone loses nothing.
 - **Saves automatically** to your device on every change; **Save to folder** also writes a portable copy to **`ww-logger.json`** so copying the folder (or *Load from folder* / *Import*) moves everything to a new device.
 
