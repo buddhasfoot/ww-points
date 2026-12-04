@@ -361,7 +361,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v14, the page is stale: clear website data and reload">v14</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v15, the page is stale: clear website data and reload">v15</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -674,6 +674,8 @@
       </div>
       <button class="btn ghost small" id="wGoalClear" type="button">Clear goal</button>
       <div id="wGoalProgress"></div>
+      <div id="wGoalPlan"></div>
+      <button class="btn ghost small hide" id="wGoalApply" type="button">Use this as my daily target</button>
     </div>
     <div class="card">
       <h3>Trend</h3>
@@ -1335,13 +1337,6 @@ const dowShort = d => 'SMTWTSS'[d.getDay()];
 const WEEKLY_ALLOWANCE = 35;                 // site: BASE_WEEKLY_POINTS
 const ZERO_POINT_REDUCTIONS = {fruits:0, vegetables:0, leanProtein:1, eggs:1, nonfatYogurt:1, beans:1, tofu:1, wholeGrains:2};
 const lbsToKg = lbs => (+lbs||0) * 0.453592; // site's exact constant
-// Profile weight in kg (site defaults an empty weight to 70 kg) — used by the
-// daily estimate and by activity points.
-function profileWeightKg(){
-  const p = state.profile;
-  const wKg = (p.weightUnit==='kg') ? (+p.weight||0) : lbsToKg(p.weight);
-  return (wKg>0) ? wKg : 70;
-}
 function estimateDaily(p){
   let base = 23;
   if(p.sex==='M') base += 3;
@@ -1364,7 +1359,8 @@ function estimateDaily(p){
 const ACTIVITY_MULTIPLIERS = {light:0.03, moderate:0.06, vigorous:0.10};   // site: light / moderate / high
 const exercisePoints = (minutes, intensity) => {
   const min = +minutes||0;
-  let pts = (profileWeightKg() * (ACTIVITY_MULTIPLIERS[intensity]||0) * min) / 20;
+  const wKg = profileWeightKg() || 70;   // site defaults an empty weight to 70 kg
+  let pts = (wKg * (ACTIVITY_MULTIPLIERS[intensity]||0) * min) / 20;
   pts = Math.round(pts*2)/2;
   if(min >= 10 && pts < 1) pts = 1;
   return pts;
@@ -1944,6 +1940,7 @@ function renderWeight(){
     : '<div class="empty"><div class="ico">⚖️</div>No check‑ins yet.<br>Add one above to start your trend.</div>';
 
   renderGoalProgress();
+  renderGoalPlan();
   renderBmi();
   renderIdeal();
 }
@@ -1997,6 +1994,82 @@ function renderGoalProgress(){
     }
   }
   el.innerHTML = html;
+}
+
+/* ----- goal plan — points needed to hit the goal by its date -----
+   1 kg of body fat ≈ 7700 kcal (≈ 3500 per lb). Required daily deficit =
+   kg to lose × 7700 ÷ days left. Maintenance calories use Mifflin‑St Jeor ×
+   the profile's activity factor. Points convert at the calculator.now food
+   formula's base rate (points = calories ÷ 30), so the plan's daily budget
+   = (maintenance − deficit) ÷ 30 and the weekly is ×7 — the 35‑point
+   allowance and activity points sit on top of both. */
+const KCAL_PER_KG = 7700;
+const KCAL_PER_POINT = 30;                                  // site food formula: calories ÷ 30
+const ACTIVITY_TDEE = {sedentary:1.2, light:1.375, moderate:1.55, active:1.725, 'very-active':1.9};
+function maintenanceKcal(kg){
+  const p = state.profile;
+  const hcm = profileHeightCm() || 165;
+  const age = +p.age || 35;
+  const bmr = 10*kg + 6.25*hcm - 5*age + (p.sex==='M' ? 5 : -161);
+  return bmr * (ACTIVITY_TDEE[p.activity] || 1.375);
+}
+function goalPlan(){
+  const goal = state.weightGoal;
+  if(goal==null || !isFinite(goal)) return null;
+  const cur = latestWeightKg();
+  if(cur==null) return null;                       // no check‑in yet — nothing to plan from
+  const toLoseKg = cur - goal;                     // > 0 = lose
+  if(Math.abs(toLoseKg) < 0.05) return {status:'at'};
+  if(toLoseKg < 0) return {status:'gain'};
+  if(!state.weightGoalDate) return {status:'noDate'};
+  const daysLeft = Math.round((new Date(state.weightGoalDate+'T00:00') - new Date(todayKey()+'T00:00'))/864e5);
+  if(daysLeft <= 0) return {status:'past'};
+  const plan = {status:'ok', cur, toLoseKg, daysLeft};
+  plan.weeksLeft = daysLeft/7;
+  plan.paceKgWk = toLoseKg*7/daysLeft;
+  plan.totalKcal = toLoseKg*KCAL_PER_KG;
+  plan.deficitKcalDay = plan.totalKcal/daysLeft;
+  plan.maintKcal = maintenanceKcal(cur);
+  plan.pointsDay = (plan.maintKcal - plan.deficitKcalDay)/KCAL_PER_POINT;
+  plan.clamped = plan.pointsDay < 10;               // extreme pace — floor the budget
+  if(plan.clamped) plan.pointsDay = 10;
+  plan.pointsWeek = plan.pointsDay*7;
+  // reverse projection: at the current daily target, when would the goal be hit?
+  const burn = plan.maintKcal - KCAL_PER_POINT*(state.target.daily||0);
+  plan.etaDays = burn > 0 ? Math.ceil(plan.totalKcal/burn) : null;
+  return plan;
+}
+function renderGoalPlan(){
+  const el = $('wGoalPlan'), btn = $('wGoalApply');
+  if(!el) return;
+  const plan = goalPlan();
+  if(!plan){ el.innerHTML=''; if(btn) btn.classList.add('hide'); return; }
+  const u = state.weightUnit;
+  const toDisp = kg => round1(u==='kg' ? kg : kg*2.20462);
+  if(btn) btn.classList.add('hide');
+  if(plan.status==='at'){ el.innerHTML = '<div class="wgoal-meta">You\'re at your goal — nothing to plan. 🎉</div>'; return; }
+  if(plan.status==='gain'){ el.innerHTML = '<div class="wgoal-meta">Your goal is above your current weight — set a lower target weight for a points plan.</div>'; return; }
+  if(plan.status==='noDate'){ el.innerHTML = '<div class="wgoal-meta">Add a <b>by date</b> above and I\'ll work out the daily &amp; weekly points you need.</div>'; return; }
+  if(plan.status==='past'){ el.innerHTML = '<div class="wgoal-meta">That date has passed — pick a future date for a plan.</div>'; return; }
+  const dateLabel = new Date(state.weightGoalDate+'T00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  let html = '<div class="wgoal-meta" style="margin-top:10px"><b>Goal plan</b> — '+toDisp(plan.toLoseKg)+' '+u+' in '+plan.daysLeft+' days ≈ <b>'+toDisp(plan.paceKgWk)+' '+u+'/week</b> to hit '+dateLabel+'</div>';
+  html += '<div class="kv"><span>Daily points needed</span><b class="tabular">'+ptsLabel(plan.pointsDay)+'</b></div>';
+  html += '<div class="kv"><span>Weekly points needed</span><b class="tabular">'+ptsLabel(plan.pointsWeek)+'</b></div>';
+  html += '<div class="hint" style="padding:2px 4px 0">Weekly = daily × 7; the 35‑point allowance and activity points are bonuses on top. Needs a deficit of ≈ '+Math.round(plan.deficitKcalDay)+' kcal/day (1 kg ≈ 7700 kcal).</div>';
+  if(plan.paceKgWk > 0.9) html += '<div class="hint" style="padding:2px 4px 0;color:var(--warn)">⚠️ Faster than the usual safe 0.5–0.9 kg (1–2 lb) per week.</div>';
+  if(plan.clamped) html += '<div class="hint" style="padding:2px 4px 0;color:var(--warn)">⚠️ This pace needs an extreme deficit — even 10 points/day may not be enough. Consider a later date.</div>';
+  const tgt = state.target.daily||0;
+  if(plan.etaDays!=null){
+    const eta = new Date(Date.now() + plan.etaDays*864e5);
+    html += '<div class="hint" style="padding:2px 4px 0">At your current target ('+tgt+'/day) you\'d reach the goal around '+eta.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+'.</div>';
+  } else {
+    html += '<div class="hint" style="padding:2px 4px 0">At your current target ('+tgt+'/day) the deficit is too small — the goal won\'t be reached.</div>';
+  }
+  el.innerHTML = html;
+  if(!plan.clamped && btn){
+    btn.textContent = 'Use '+ptsLabel(Math.round(plan.pointsDay))+' as my daily target';
+    btn.classList.remove('hide');
+  }
 }
 
 /* ----- BMI ----- */
@@ -3408,11 +3481,13 @@ $('wGoal').addEventListener('input', e=>{
   state.weightGoal = (v>0 && isFinite(v)) ? (state.weightUnit==='kg' ? v : v/2.20462) : null;
   save();
   renderGoalProgress();
+  renderGoalPlan();
 });
 $('wGoalDate').addEventListener('change', e=>{
   state.weightGoalDate = e.target.value || null;
   save();
   renderGoalProgress();
+  renderGoalPlan();
 });
 $('wGoalClear').addEventListener('click', ()=>{
   state.weightGoal = null;
@@ -3420,6 +3495,14 @@ $('wGoalClear').addEventListener('click', ()=>{
   save();
   renderWeight();
   toast('Goal cleared');
+});
+$('wGoalApply').addEventListener('click', ()=>{
+  const plan = goalPlan();
+  if(!plan || plan.status!=='ok' || plan.clamped) return;
+  state.target.daily = Math.max(1, Math.round(plan.pointsDay));
+  save();
+  renderYou(); renderToday(); renderWeeks(); renderWeight();
+  toast('Daily target set to '+state.target.daily);
 });
 $('bmiSrc').addEventListener('click', e=>{
   const b = e.target.closest('button');
@@ -3450,7 +3533,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '14';
+const APP_VERSION = '15';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;

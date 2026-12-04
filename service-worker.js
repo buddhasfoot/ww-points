@@ -1,5 +1,5 @@
 /* Sticky — service worker (offline cache for the single-file PWA) */
-const CACHE = 'sticky-v14';
+const CACHE = 'sticky-v15';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'zxing-browser.min.js', 'foods.js'];
 
 self.addEventListener('install', (e) => {
