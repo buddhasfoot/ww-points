@@ -1,0 +1,3333 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#16a34a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WW Logger">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="apple-touch-icon" sizes="512x512" href="icon-512.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<title>WW Logger · WW Points</title>
+<style>
+  /* ---------- tokens ---------- */
+  :root{
+    --bg:#eef1f4; --card:#ffffff; --ink:#0f1720; --muted:#68737f; --line:#e5e9ef;
+    --ok:#16a34a; --warn:#f59e0b; --danger:#ef4444; --accent:#16a34a; --accent-2:#15803d;
+    --accent-ink:#ffffff; --tabbar:#ffffff; --chip:#f1f4f7;
+    --shadow:0 8px 24px rgba(16,24,40,.10); --radius:20px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#0d1117; --card:#161b22; --ink:#e6edf3; --muted:#9aa7b4; --line:#232b35;
+      --tabbar:#0f141a; --chip:#1c232c; --shadow:0 8px 26px rgba(0,0,0,.5);
+    }
+  }
+  [data-theme="dark"]{
+    --bg:#0d1117; --card:#161b22; --ink:#e6edf3; --muted:#9aa7b4; --line:#232b35;
+    --tabbar:#0f141a; --chip:#1c232c; --shadow:0 8px 26px rgba(0,0,0,.5);
+  }
+  [data-theme="light"]{
+    --bg:#eef1f4; --card:#ffffff; --ink:#0f1720; --muted:#68737f; --line:#e5e9ef;
+    --tabbar:#ffffff; --chip:#f1f4f7; --shadow:0 8px 24px rgba(16,24,40,.10);
+  }
+
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  /* Hard safety net: never let any element create horizontal scroll/overflow. */
+  html,body{overflow-x:hidden;max-width:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--ink);
+    -webkit-font-smoothing:antialiased; overscroll-behavior:none;
+    line-height:1.4; font-size:16px;
+  }
+  .tabular{font-variant-numeric:tabular-nums}
+
+  /* ---------- top bar ---------- */
+  .topbar{
+    position:sticky; top:0; z-index:20;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:calc(env(safe-area-inset-top) + 10px) 18px 10px;
+    background:color-mix(in srgb, var(--bg) 86%, transparent);
+    backdrop-filter:saturate(1.4) blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:19px;letter-spacing:-.2px}
+  .brand .dot{width:22px;height:22px;border-radius:7px;background:linear-gradient(135deg,#22c55e,#15803d);display:grid;place-items:center;color:#fff;font-size:13px;font-weight:900;box-shadow:0 2px 6px rgba(21,128,61,.4)}
+  .topbar .date{font-size:13px;color:var(--muted);font-weight:600}
+  .ver{font-size:11px;font-weight:800;color:var(--muted);background:var(--chip);border-radius:8px;padding:3px 7px;letter-spacing:.3px;flex:none}
+
+  /* ---------- layout ---------- */
+  main{
+    max-width:560px;margin:0 auto;
+    padding:14px 14px calc(84px + env(safe-area-inset-bottom));
+    min-height:100dvh;
+    overflow-x:hidden;
+  }
+  .view{display:none;animation:fade .18s ease}
+  .view.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:14px}
+  .card h3{margin:0 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:700}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+
+  /* ---------- ring ---------- */
+  .ring-wrap{display:flex;align-items:center;gap:18px}
+  .ring{position:relative;width:150px;height:150px;flex:0 0 auto}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .center{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+  .ring .num{font-size:40px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+  .ring .lab{font-size:11px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-top:3px}
+  .ring-side{flex:1;min-width:0}
+  .ring-side .big{font-size:15px}
+  .pill{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding:5px 11px;border-radius:999px;background:var(--chip)}
+  .status-ok{color:var(--ok)} .status-warn{color:var(--warn)} .status-danger{color:var(--danger)}
+
+  /* day navigation */
+  .daynav{display:flex;align-items:center;gap:8px;margin:2px 0 12px}
+  .daynav-arrow{appearance:none;border:1px solid var(--line);background:var(--card);color:var(--ink);width:38px;height:38px;border-radius:12px;font-size:20px;font-weight:700;line-height:1;cursor:pointer;display:grid;place-items:center;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+  .daynav-arrow:active{background:var(--chip)}
+  .daynav-mid{flex:1;text-align:center;min-width:0}
+  .daynav-date{font-weight:800;font-size:15px;line-height:1.2}
+  .daynav-jump{appearance:none;border:0;background:transparent;color:var(--accent);font-size:11px;font-weight:700;cursor:pointer;padding:2px 4px;text-transform:uppercase;letter-spacing:.4px}
+  .daynav-jump:active{opacity:.6}
+
+  /* weekly */
+  .wbar{height:12px;border-radius:999px;background:var(--chip);overflow:hidden;margin:10px 0 8px}
+  .wbar > i{display:block;height:100%;border-radius:999px;transition:width .3s ease}
+  .week{display:flex;gap:6px;margin-top:12px}
+  .week .d{flex:1;text-align:center;min-width:0}
+  .week .d .bar{height:42px;border-radius:7px;background:var(--chip);position:relative;overflow:hidden;display:flex;align-items:flex-end;justify-content:center}
+  .week .d .bar > i{width:100%;border-radius:7px 7px 0 0;transition:height .3s ease}
+  .week .d .lbl{font-size:10px;color:var(--muted);font-weight:700;margin-top:5px}
+  .week .d .val{font-size:11px;font-weight:700;margin-top:1px;font-variant-numeric:tabular-nums}
+  .week .d.today .lbl{color:var(--accent)}
+  .week .d.today .bar{outline:2px solid var(--accent);outline-offset:1px}
+
+  /* entries */
+  .ent-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}
+  .ent-total{font-weight:800;font-size:17px}
+  .ent-list{display:flex;flex-direction:column}
+  .ent-row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid var(--line)}
+  .ent-row:first-child{border-top:0}
+  .meal-chip{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);width:62px;flex:0 0 auto}
+  .ent-main{flex:1;min-width:0}
+  .ent-name{font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ent-time{font-size:12px;color:var(--muted)}
+  .ent-pts{font-weight:800;font-size:16px;font-variant-numeric:tabular-nums;flex:0 0 auto}
+  .ent-del{border:0;background:transparent;color:var(--muted);font-size:18px;padding:6px;border-radius:10px;cursor:pointer;line-height:1}
+  .ent-del:active{background:var(--chip)}
+  .empty{padding:26px 8px;text-align:center;color:var(--muted)}
+  .empty .ico{font-size:34px;margin-bottom:6px}
+
+  /* buttons */
+  .btn{appearance:none;border:0;cursor:pointer;font:inherit;font-weight:700;border-radius:14px;padding:13px 16px;background:var(--accent);color:var(--accent-ink);width:100%;box-shadow:0 4px 14px rgba(22,163,74,.28)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:var(--chip);color:var(--ink);box-shadow:none}
+  .btn.small{padding:9px 12px;font-size:14px;width:auto}
+  .btn.danger{background:transparent;color:var(--danger);border:1.5px solid color-mix(in srgb,var(--danger) 40%,transparent)}
+
+  /* tab bar */
+  .tabbar{
+    position:fixed;left:0;right:0;bottom:0;z-index:30;
+    display:flex;justify-content:space-around;align-items:flex-end;
+    padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+    background:color-mix(in srgb, var(--tabbar) 90%, transparent);
+    backdrop-filter:saturate(1.5) blur(14px);
+    border-top:1px solid var(--line);
+  }
+  .tab{appearance:none;border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:700;flex:1;padding:6px 2px;cursor:pointer}
+  .tab svg{width:24px;height:24px}
+  .tab.active{color:var(--accent)}
+  .fab{
+    position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:31;
+    width:62px;height:62px;border-radius:50%;border:0;cursor:pointer;
+    background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;font-size:30px;font-weight:400;
+    box-shadow:0 8px 22px rgba(21,128,61,.45);display:grid;place-items:center;
+  }
+  .fab:active{transform:scale(.94)}
+
+  /* ---------- sheet ---------- */
+  .scrim{position:fixed;inset:0;background:rgba(8,12,18,.5);z-index:40;opacity:0;pointer-events:none;transition:opacity .2s}
+  .scrim.open{opacity:1;pointer-events:auto}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;z-index:41;max-width:560px;margin:0 auto;
+    background:var(--card);border-radius:24px 24px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.3);
+    padding:8px 16px calc(18px + env(safe-area-inset-bottom));
+    max-height:92dvh;overflow-y:auto;transform:translateY(100%);transition:transform .26s cubic-bezier(.2,.8,.2,1);
+  }
+  .sheet.open{transform:none}
+  .grab{width:40px;height:5px;border-radius:999px;background:var(--line);margin:6px auto 12px}
+  .sheet h2{margin:0 0 12px;font-size:20px}
+  .sheet h3{margin:0 0 10px;font-size:17px}
+  .close{float:right;background:none;border:0;font-size:22px;color:var(--muted);cursor:pointer;line-height:1;padding:0 4px}
+  .scan-sheet .scan-result-name{font-size:18px;font-weight:800;margin:0 0 8px}
+  .scan-result-macros{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .scan-result-macros .m{background:var(--card);border-radius:10px;padding:8px 10px;text-align:center}
+  .scan-result-macros .m .lbl{font-size:12px;margin-bottom:2px}
+  .lbl{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+  .scan-result-macros .m .val{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+  .scan-result-pts{font-size:28px;font-weight:900;color:var(--accent);text-align:center;margin:10px 0 4px}
+
+  .seg{display:flex;background:var(--chip);border-radius:12px;padding:4px;gap:4px;margin:10px 0}
+  .seg button{flex:1;border:0;background:transparent;color:var(--muted);font:inherit;font-weight:700;padding:9px;border-radius:9px;cursor:pointer}
+  .seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+
+  .trend-range{display:flex;align-items:center;gap:8px;margin:12px 0 6px;flex-wrap:wrap}
+  .trend-range .unit-seg{flex:1 1 180px;margin:0;min-width:0}
+  .trend-range .unit-seg button{flex:1;min-width:0;padding:8px 5px;font-size:13px;white-space:nowrap}
+  .cnt{display:inline-flex;align-items:center;background:var(--chip);border-radius:11px;padding:3px;flex:0 0 auto}
+  .cnt button{width:30px;height:34px;border:0;background:transparent;color:var(--ink);font:inherit;font-size:18px;font-weight:700;border-radius:9px;cursor:pointer;line-height:1}
+  .cnt button:active{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+  .cnt-val{min-width:30px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums;font-size:14px}
+
+  .field{margin:12px 0}
+  .field label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:6px}
+  input,select{width:100%;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+  input:focus,select:focus{outline:none;border-color:var(--accent)}
+  /* iOS Safari bug: date inputs contain an internal picker UI that sizes ITSELF
+     and ignores width/max-width (its intrinsic min-width wins over max-width),
+     so the field runs wider than its column. appearance:none strips that
+     internal sizing — the native drum-roll picker still opens on tap — while
+     overflow:hidden + line-height stop the internal UI pushing the height. */
+  input[type=date],input[type=time],input[type=datetime-local],input[type=month],input[type=week]{
+    min-width:0;max-width:100%;width:100%;box-sizing:border-box;
+    -webkit-appearance:none;appearance:none;
+    line-height:1.25;overflow:hidden
+  }
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .grid2>*{min-width:0}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .grid3>*{min-width:0}
+  /* Stack 2-col rows to a single column on phones, so Date/Weight and
+     Target/By-date can never overlap or run off-screen. This must sit AFTER
+     the .grid2 rule above — an earlier @media with equal specificity is
+     silently overridden by the later rule, which is why the old guard never
+     fired. 480px covers every phone (widest ~430pt) but not tablets. */
+  @media (max-width:480px){.grid2,.grid3{grid-template-columns:1fr}}
+  .unit-toggle{display:inline-flex;gap:4px}
+  .unit-toggle button{border:1.5px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-weight:700;padding:6px 10px;border-radius:9px;cursor:pointer}
+  .unit-toggle button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+  .preview{display:flex;align-items:center;justify-content:space-between;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--card)),var(--card));border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+  .preview .big{font-size:30px;font-weight:800;font-variant-numeric:tabular-nums}
+  .check{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;margin:10px 0}
+
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 4px}
+  .chip{border:1px solid var(--line);background:var(--chip);color:var(--ink);font:inherit;font-weight:600;font-size:13px;padding:8px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .chip:active{transform:scale(.97)}
+
+  /* foods view */
+  .search{position:relative;margin-bottom:8px}
+  .search input{padding-left:38px}
+  .search .s{position:absolute;left:12px;top:50%;transform:translateY(-50%);opacity:.6}
+  .filter-row{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+  .filter-row::-webkit-scrollbar{display:none}
+  .filter{flex:0 0 auto;border:1px solid var(--line);background:var(--card);color:var(--muted);font:inherit;font-weight:700;font-size:13px;padding:8px 13px;border-radius:999px;cursor:pointer}
+  .filter.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .grp{margin-top:14px}
+  .grp > h4{margin:0 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:800}
+  .food-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--line);cursor:pointer}
+  .food-row:first-child{border-top:0}
+  .food-row .fn{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;font-size:15px}
+  .food-row .fp{font-weight:800;font-size:14px;font-variant-numeric:tabular-nums;flex:0 0 auto}
+  .food-row .fp.zero{color:var(--ok)}
+  .fav{border:0;background:transparent;color:var(--muted);font-size:18px;cursor:pointer;padding:4px;line-height:1}
+  .fav.on{color:#f59e0b}
+  .food-row .addhint{font-size:11px;color:var(--muted)}
+  .food-row.db .fn{white-space:normal;display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+  .food-row .fn .fn-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .food-row .fn .sub{font-size:11px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .food-row .fn.has-sub{display:flex;flex-direction:column;align-items:flex-start;gap:1px;white-space:normal}
+  .grp > h4 .hint{font-weight:500;text-transform:none;letter-spacing:0}
+  #addGramsWrap{display:none}
+  .field .gmeta{font-size:12px;color:var(--muted);margin-top:5px}
+  .field .gmeta b{color:var(--ink);font-variant-numeric:tabular-nums}
+  /* amount row: grams input + a compact unit selector that wraps under on narrow phones */
+  .amount-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .amount-row input{flex:1 1 110px;width:auto;min-width:96px}
+  #addUnitSeg{flex:0 0 auto;display:flex;gap:2px;background:var(--muted);border-radius:9px;padding:2px}
+  #addUnitSeg button{border:0;background:transparent;color:var(--muted);font-size:11px;font-weight:700;
+    padding:5px 6px;border-radius:7px;cursor:pointer;min-width:24px;font-family:inherit}
+  #addUnitSeg button.on{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+
+  /* recipe builder */
+  .recipe-ing{border:1px solid var(--line);border-radius:12px;padding:8px;margin:8px 0;background:var(--chip)}
+  .ri-top{display:flex;align-items:center;gap:8px}
+  .ri-name{flex:1;min-width:0}
+  .ri-del{flex:0 0 auto;border:0;background:transparent;color:var(--muted);font-size:18px;line-height:1;cursor:pointer;padding:4px 8px;border-radius:8px}
+  .ri-del:active{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger)}
+  .ri-row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .ri-amt{flex:1 1 64px;width:auto;min-width:60px;padding:9px 10px}
+  .ri-unit{flex:0 0 auto;width:auto;min-width:84px;padding:9px 8px}
+  .ri-pts{flex:1 1 64px;width:auto;min-width:60px;padding:9px 10px}
+  .ri-badge{flex:0 0 auto;font-size:10px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 8px;white-space:nowrap}
+  .ri-badge.ok{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 40%,var(--line));background:color-mix(in srgb,var(--ok) 12%,transparent)}
+  .food-row.recipe .recipe-log{flex:0 0 auto;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--accent);color:var(--accent);font-size:20px;line-height:1;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .food-row.recipe .recipe-log:active{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+
+  /* you view */
+  .kv{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+  .kv:first-child{border-top:0}
+  .kv b{font-variant-numeric:tabular-nums}
+  .hint{font-size:12px;color:var(--muted);line-height:1.5}
+  .disc{font-size:12.5px;color:var(--muted);line-height:1.55;background:var(--chip);border-radius:14px;padding:14px}
+
+  /* weeks + weight views */
+  .wk-row{padding:13px 0;border-top:1px solid var(--line)}
+  .wk-row:first-child{border-top:0}
+  .wk-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .wk-when{font-weight:700;font-size:14px}
+  .wk-stats{display:flex;flex-wrap:wrap;gap:14px;margin-top:7px;font-size:13px;color:var(--muted)}
+  .wk-stats b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .wt-row{display:flex;align-items:center;gap:12px;padding:11px 2px;border-top:1px solid var(--line)}
+  .wt-row:first-child{border-top:0}
+  .wt-when{flex:1;min-width:0;font-weight:600;font-size:14px}
+  .wt-when .sub{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-top:1px}
+  .wt-val{font-weight:800;font-size:16px;font-variant-numeric:tabular-nums;flex:0 0 auto}
+  .wt-delta{font-weight:700}
+  .wt-delta.down{color:var(--ok)}
+  .wt-delta.up{color:var(--warn)}
+  .wt-delta.flat{color:var(--muted)}
+  .legend{display:flex;gap:14px;justify-content:center;font-size:11px;color:var(--muted);margin-top:8px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:middle}
+
+  /* goal + bmi + ideal weight */
+  .wgoal-bar{height:10px;border-radius:999px;background:var(--chip);overflow:hidden;margin:12px 0 6px}
+  .wgoal-fill{height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:999px;transition:width .3s}
+  .wgoal-meta{font-size:13px;color:var(--muted);font-weight:600}
+  .wgoal-meta b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .wgoal-done{margin-top:10px;font-size:15px;font-weight:800;color:var(--ok)}
+  .bmi-big{font-size:38px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1;margin:6px 0 10px}
+  .bmi-pill{display:inline-block;font-size:13px;font-weight:800;padding:5px 12px;border-radius:999px}
+  .bmi-pill.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+  .bmi-pill.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+  .bmi-pill.danger{background:color-mix(in srgb,var(--danger) 18%,transparent);color:var(--danger)}
+  .bmi-scale{position:relative;height:8px;border-radius:999px;margin:16px 0 4px;background:linear-gradient(90deg,var(--warn) 0%,var(--warn) 14%,var(--ok) 14%,var(--ok) 40%,var(--warn) 40%,var(--warn) 60%,var(--danger) 60%)}
+  .bmi-marker{position:absolute;top:-4px;width:4px;height:16px;border-radius:2px;background:var(--ink);transform:translateX(-50%);box-shadow:0 0 0 2px var(--card)}
+  .bmi-scale-lbl{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .iw-row{display:flex;align-items:center;justify-content:space-between;padding:10px 2px;border-top:1px solid var(--line)}
+  .iw-row:first-child{border-top:0}
+  .iw-name{font-weight:600;font-size:14px}
+  .iw-best{color:var(--warn)}
+  .iw-val{font-weight:800;font-size:15px;font-variant-numeric:tabular-nums}
+
+  /* toast */
+  .toast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(20px);
+    background:#111;color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:60;
+    opacity:0;pointer-events:none;transition:all .25s;max-width:88%;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+  /* ---------- weekly backup reminder ---------- */
+  .backup-banner{display:none;align-items:center;gap:12px;
+    background:color-mix(in srgb,var(--accent) 11%,var(--card));
+    border:1px solid color-mix(in srgb,var(--accent) 34%,var(--line));
+    border-radius:var(--radius);padding:13px 14px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .backup-banner.show{display:flex}
+  .backup-banner .bb-ico{font-size:20px;line-height:1;flex:none}
+  .backup-banner .bb-body{flex:1;min-width:0}
+  .backup-banner .bb-title{font-weight:800;font-size:14px}
+  .backup-banner .bb-sub{font-size:12px;color:var(--muted);margin-top:2px;line-height:1.35}
+  .backup-banner .bb-x{border:0;background:transparent;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:2px 4px;flex:none}
+  .backup-banner .bb-x:active{color:var(--ink)}
+
+  .hide{display:none !important}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><span class="dot">W</span> WW Logger</div>
+  <div style="display:flex;align-items:center;gap:8px">
+    <span class="ver" id="appVer" title="App version — if this is NOT v8, the page is stale: clear website data and reload">v8</span>
+    <div class="date" id="topDate">—</div>
+  </div>
+</header>
+
+<main>
+  <div class="backup-banner" id="backupBanner">
+    <div class="bb-ico">💾</div>
+    <div class="bb-body">
+      <div class="bb-title">Time to back up your data</div>
+      <div class="bb-sub">Save a fresh copy of your log to <b>ww-logger.json</b> so you can move it to another device.</div>
+    </div>
+    <button type="button" class="btn small" id="bkNow" style="flex:none">Back up now</button>
+    <button type="button" class="bb-x" id="bkDismiss" aria-label="Dismiss">×</button>
+  </div>
+
+  <!-- Install to home screen hint -->
+  <div class="backup-banner" id="installHint" style="display:none">
+    <div class="bb-ico">📲</div>
+    <div class="bb-body">
+      <div class="bb-title">Add to Home Screen</div>
+      <div class="bb-sub" id="installHintSub">Tap <b>Install</b> to add WW Logger to your home screen — it'll work offline like a native app.</div>
+    </div>
+    <button type="button" class="btn small" id="installBtn" style="flex:none">Install</button>
+    <button type="button" class="bb-x" id="installDismiss" aria-label="Dismiss">×</button>
+  </div>
+
+  <!-- ============ TODAY ============ -->
+  <section class="view active" data-view="today">
+    <div class="daynav">
+      <button class="daynav-arrow" id="dayPrev" aria-label="Previous day">‹</button>
+      <div class="daynav-mid">
+        <div class="daynav-date" id="dayNavDate">Today</div>
+        <button class="daynav-jump hide" id="dayJumpToday">Jump to today</button>
+      </div>
+      <button class="daynav-arrow" id="dayNext" aria-label="Next day">›</button>
+    </div>
+    <div class="card">
+      <div class="ring-wrap">
+        <div class="ring">
+          <svg width="150" height="150" viewBox="0 0 150 150">
+            <circle cx="75" cy="75" r="60" fill="none" stroke="var(--chip)" stroke-width="14"/>
+            <circle id="ringProgress" cx="75" cy="75" r="60" fill="none" stroke="var(--ok)" stroke-width="14"
+              stroke-linecap="round" stroke-dasharray="377" stroke-dashoffset="0"/>
+          </svg>
+          <div class="center">
+            <div class="num tabular" id="ringNum">0</div>
+            <div class="lab" id="ringLab">pts left</div>
+          </div>
+        </div>
+        <div class="ring-side">
+          <h3 style="margin-bottom:8px" id="ringDateTitle">Today</h3>
+          <div class="big" id="dailySub">—</div>
+          <div style="height:10px"></div>
+          <div class="pill" id="dailyStatus">on track</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:2px">
+        <h3 style="margin:0" id="weekTitle">This week</h3>
+        <span class="muted small tabular" id="wRemaining">—</span>
+      </div>
+      <div class="wbar"><i id="wBar" style="width:0%"></i></div>
+      <div class="muted small tabular" id="wSub">—</div>
+      <div class="week" id="weekMini"></div>
+    </div>
+
+    <div class="card">
+      <div class="ent-head">
+        <h3 style="margin:0">Activity</h3>
+        <span class="ent-total tabular" id="exTotal">0 pts</span>
+      </div>
+      <div class="muted small" id="exSub">Move to earn points toward this week’s allowance.</div>
+      <div class="ent-list" id="exList"></div>
+      <button class="btn ghost" id="btnAddEx" style="margin-top:10px">+ Log activity</button>
+    </div>
+
+    <div class="card">
+      <div class="ent-head">
+        <h3 style="margin:0" id="foodDateTitle">Today’s food</h3>
+        <span class="ent-total tabular" id="entTotal">0 pts</span>
+      </div>
+      <div class="ent-list" id="entList"></div>
+    </div>
+  </section>
+
+  <!-- ============ FOODS ============ -->
+  <section class="view" data-view="foods">
+    <div class="search">
+      <span class="s">🔍</span>
+      <input id="foodSearch" type="search" placeholder="Search 14,000+ USDA foods, 0‑point items…" autocomplete="off">
+    </div>
+    <div class="filter-row" id="filterRow">
+      <button class="filter on" data-filter="all">All</button>
+      <button class="filter" data-filter="zero">0‑point</button>
+      <button class="filter" data-filter="common">Common</button>
+      <button class="filter" data-filter="fav">★ Favorites</button>
+      <button class="filter" data-filter="custom">Custom</button>
+      <button class="filter" data-filter="recipes">📖 Recipes</button>
+    </div>
+    <div class="hint" id="dbNote" style="padding:2px 4px 0"></div>
+    <div id="foodsList"></div>
+    <div style="height:6px"></div>
+    <button class="btn ghost" id="btnAddCustom">+ Add a food I can reuse</button>
+    <button class="btn ghost" id="btnNewRecipe">+ New recipe</button>
+  </section>
+
+  <!-- ============ YOU ============ -->
+  <section class="view" data-view="you">
+    <div class="card">
+      <h3>Estimate my target</h3>
+      <p class="hint" style="margin-top:-6px">WW assigns a personal daily target with no public formula. This gives a close estimate — then fine‑tune it below.</p>
+      <div class="seg" id="sexSeg">
+        <button data-sex="F" class="on">Female</button>
+        <button data-sex="M">Male</button>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label>Age</label>
+          <input id="pAge" type="number" inputmode="numeric" min="10" max="120">
+        </div>
+        <div class="field">
+          <label>Activity</label>
+          <select id="pActivity">
+            <option value="sedentary">Sedentary (mostly sitting)</option>
+            <option value="light">Light (1–3 days/wk)</option>
+            <option value="moderate">Moderate (3–5 days/wk)</option>
+            <option value="active">Very active (6–7 days/wk)</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label>Height</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input id="pHeight" type="number" inputmode="decimal">
+            <div class="unit-toggle" id="htUnit"><button data-u="in" class="on">in</button><button data-u="cm">cm</button></div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Weight</label>
+          <div style="display:flex;gap:6px;align-items:center">
+            <input id="pWeight" type="number" inputmode="decimal">
+            <div class="unit-toggle" id="wtUnit"><button data-u="lb" class="on">lb</button><button data-u="kg">kg</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="seg" id="goalSeg">
+        <button data-goal="lose" class="on">Lose weight</button>
+        <button data-goal="maintain">Maintain</button>
+      </div>
+      <div class="preview">
+        <div>
+          <div class="big tabular" id="estDaily">—</div>
+          <div class="hint">pts / day · <span id="estWeekly" class="tabular">—</span> / week</div>
+        </div>
+        <button class="btn small" id="btnApplyEst">Use this</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>My target</h3>
+      <p class="hint" style="margin-top:-6px">This is what your points are measured against. Edit anytime.</p>
+      <div class="grid2">
+        <div class="field">
+          <label>Daily target</label>
+          <input id="tDaily" type="number" inputmode="numeric" min="1" step="1">
+        </div>
+        <div class="field">
+          <label>Weekly cushion</label>
+          <input id="tCushion" type="number" inputmode="numeric" min="0" step="1">
+        </div>
+      </div>
+      <div class="kv"><span>Weekly total</span><b class="tabular" id="tWeekly">—</b></div>
+      <div class="kv"><span>Points today</span><b class="tabular" id="tToday">—</b></div>
+      <div class="kv"><span>Points this week</span><b class="tabular" id="tWeek">—</b></div>
+    </div>
+
+    <div class="card">
+      <h3>Week</h3>
+      <p class="hint" style="margin-top:-6px">Pick the day your weekly points and history start on. WW defaults to Monday.</p>
+      <div class="field">
+        <label>Week starts on</label>
+        <select id="weekStart">
+          <option value="0">Monday</option>
+          <option value="1">Tuesday</option>
+          <option value="2">Wednesday</option>
+          <option value="3">Thursday</option>
+          <option value="4">Friday</option>
+          <option value="5">Saturday</option>
+          <option value="6">Sunday</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Appearance</h3>
+      <div class="seg" id="themeSeg">
+        <button data-theme="auto" class="on">Auto</button>
+        <button data-theme="light">Light</button>
+        <button data-theme="dark">Dark</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Data</h3>
+      <p class="hint" style="margin-top:-6px">Your log, settings and profile all live in one file — <b>ww-logger.json</b> — inside this folder. Copy the folder to any device and your data comes with it. Nothing is ever sent anywhere.</p>
+      <div class="kv"><span>Data file</span><b class="tabular">ww-logger.json</b></div>
+      <div class="kv"><span>Last saved</span><b class="tabular" id="fileLastSaved">—</b></div>
+      <p class="hint" id="fileNote" style="margin-top:8px"></p>
+      <button class="btn small" id="btnSave" style="width:100%;margin-top:10px">Save to folder</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button class="btn small ghost" id="btnLoad" style="flex:1">Load from folder</button>
+      </div>
+      <input type="file" id="importFile" accept="application/json" class="hide">
+      <div style="border-top:1px solid var(--line);margin:14px 0 0;padding-top:14px">
+        <div class="row" style="margin-bottom:8px">
+          <div style="font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted)">Auto‑backup</div>
+        </div>
+        <p class="hint" style="margin-top:-2px">Reminds you on a schedule to save a fresh copy. On Chrome/Edge it can write straight into a folder you pick; on Safari/iPhone it downloads the file.</p>
+        <label class="check"><input type="checkbox" id="bkEnabled" checked style="width:auto"> Reminder on</label>
+        <div class="kv" style="border-top:0;padding-top:2px"><span>Remind me every</span><b class="tabular" id="bkIntervalOut">7 days</b></div>
+        <div class="seg" id="bkIntervalSeg" style="margin-top:4px">
+          <button type="button" data-days="1">1d</button>
+          <button type="button" data-days="3">3d</button>
+          <button type="button" data-days="7" class="on">7d</button>
+          <button type="button" data-days="14">14d</button>
+          <button type="button" data-days="30">30d</button>
+        </div>
+        <div class="kv"><span>Last backup</span><b class="tabular" id="bkLast">never</b></div>
+        <button class="btn small" id="bkNow2" style="width:100%;margin-top:10px">Back up now</button>
+      </div>
+      <button class="btn small danger" id="btnReset" style="margin-top:14px;width:100%">Reset all data</button>
+    </div>
+
+    <div class="card">
+      <h3>About & disclaimer</h3>
+      <div class="disc">
+        <b>SmartPoints</b> (WW 2015–2021) = round to nearest whole of
+        <code>0.0305·Calories + 0.275·Sat&nbsp;fat + 0.12·Sugar − 0.098·Protein</code>, minimum 0.
+        <br><br>
+        This is an <b>estimate</b>, not affiliated with WW International. The 0‑point list is a representative guide from WW's "Green List"; the official list is longer and food‑specific — verify exact values in the WW app. Not medical advice.
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ WEEKS ============ -->
+  <section class="view" data-view="weeks">
+    <div class="card">
+      <h3>Past weeks</h3>
+      <p class="hint" style="margin-top:-6px">Points used vs. your allowance, bucketed the way you choose. Activity points are folded into the allowance.</p>
+      <div class="trend-range">
+        <div class="seg unit-seg" id="wkUnitSeg">
+          <button type="button" data-unit="days">Days</button>
+          <button type="button" data-unit="weeks" class="on">Weeks</button>
+          <button type="button" data-unit="months">Months</button>
+          <button type="button" data-unit="years">Years</button>
+        </div>
+        <div class="cnt" id="wkCount">
+          <button type="button" id="wkCountMinus" aria-label="fewer">−</button>
+          <span class="cnt-val" id="wkCountVal">10</span>
+          <button type="button" id="wkCountPlus" aria-label="more">+</button>
+        </div>
+      </div>
+      <div id="weekChart"></div>
+      <div id="weekList"></div>
+    </div>
+  </section>
+
+  <!-- ============ WEIGHT ============ -->
+  <section class="view" data-view="weight">
+    <div class="card">
+      <h3>Check in</h3>
+      <div class="grid2">
+        <div class="field"><label>Date</label><input id="wDate" type="date"></div>
+        <div class="field"><label>Weight</label><input id="wVal" type="number" inputmode="decimal" min="1" step="0.1" placeholder="e.g. 150"></div>
+      </div>
+      <div class="seg" id="wUnitSeg">
+        <button type="button" data-unit="lb" class="on">lb</button>
+        <button type="button" data-unit="kg">kg</button>
+      </div>
+      <button class="btn" id="wAdd" style="margin-top:6px">Add check‑in</button>
+    </div>
+    <div class="card">
+      <h3>Goal</h3>
+      <div class="grid2">
+        <div class="field"><label>Target weight</label><input id="wGoal" type="number" inputmode="decimal" min="1" step="0.1" placeholder="e.g. 140"></div>
+        <div class="field"><label>By date (optional)</label><input id="wGoalDate" type="date"></div>
+      </div>
+      <button class="btn ghost small" id="wGoalClear" type="button">Clear goal</button>
+      <div id="wGoalProgress"></div>
+    </div>
+    <div class="card">
+      <h3>Trend</h3>
+      <div class="trend-range">
+        <div class="seg unit-seg" id="wtUnitSeg">
+          <button type="button" data-unit="days">Days</button>
+          <button type="button" data-unit="weeks">Weeks</button>
+          <button type="button" data-unit="months" class="on">Months</button>
+          <button type="button" data-unit="years">Years</button>
+        </div>
+        <div class="cnt" id="wtCount">
+          <button type="button" id="wtCountMinus" aria-label="fewer">−</button>
+          <span class="cnt-val" id="wtCountVal">12</span>
+          <button type="button" id="wtCountPlus" aria-label="more">+</button>
+        </div>
+      </div>
+      <div id="weightChart"></div>
+    </div>
+    <div class="card">
+      <h3>BMI</h3>
+      <div class="seg" id="bmiSrc">
+        <button type="button" data-src="profile" class="on">You</button>
+        <button type="button" data-src="last">Last check‑in</button>
+      </div>
+      <div id="bmiOut"></div>
+    </div>
+    <div class="card">
+      <h3>Ideal weight</h3>
+      <div id="idealOut"></div>
+    </div>
+    <div class="card">
+      <div class="ent-head">
+        <h3 style="margin:0">History</h3>
+        <span class="ent-total tabular" id="wCount">0</span>
+      </div>
+      <div class="ent-list" id="wList"></div>
+    </div>
+  </section>
+</main>
+
+<button class="fab" id="fab" aria-label="Add food">+</button>
+
+<nav class="tabbar">
+  <button class="tab active" data-tab="today">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>
+    Today
+  </button>
+  <button class="tab" data-tab="foods">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+    Foods
+  </button>
+  <button class="tab" data-tab="weeks">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V11M12 20V4M19 20v-7"/></svg>
+    Weeks
+  </button>
+  <button class="tab" data-tab="weight">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-8"/><path d="M17 8h4v4"/></svg>
+    Weight
+  </button>
+  <button class="tab" data-tab="you">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>
+    You
+  </button>
+</nav>
+
+<!-- ============ ADD SHEET ============ -->
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <h2 id="sheetTitle">Add food</h2>
+  <button class="close" id="sheetClose" aria-label="Close">×</button>
+
+  <div class="field">
+    <label>Food name</label>
+    <input id="addName" type="text" placeholder="e.g. Grilled chicken" autocomplete="off">
+  </div>
+  <div class="grid2">
+    <div class="field"><label>When</label><input id="addDate" type="date"></div>
+    <div class="field"><label>Meal</label>
+      <select id="addMeal">
+        <option>Breakfast</option><option>Lunch</option><option>Dinner</option>
+        <option selected>Snack</option><option>Drink</option><option>Other</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="seg" id="modeSeg">
+    <button data-mode="nutrition" class="on">From nutrition</button>
+    <button data-mode="known">I know the points</button>
+  </div>
+
+  <div id="blockNutrition">
+    <div class="field" id="addServingsWrap"><label>Servings</label><input id="addServings" type="number" inputmode="decimal" min="0.1" step="0.5" value="1"></div>
+    <div class="field" id="addGramsWrap"><label>Amount</label>
+      <div class="amount-row">
+        <input id="addGrams" type="number" inputmode="decimal" min="0.1" step="0.5" placeholder="amount">
+        <div class="unit-toggle" id="addUnitSeg">
+          <button type="button" data-u="g" class="on">g</button>
+          <button type="button" data-u="oz">oz</button>
+          <button type="button" data-u="tbsp">tbsp</button>
+          <button type="button" data-u="tsp">tsp</button>
+          <button type="button" data-u="cup">cup</button>
+        </div>
+      </div>
+      <div class="gmeta" id="addFoodMeta"></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Calories</label><input id="addCal" type="number" inputmode="decimal" placeholder="0"></div>
+      <div class="field"><label>Sat. fat (g)</label><input id="addSat" type="number" inputmode="decimal" placeholder="0"></div>
+      <div class="field"><label>Sugar (g)</label><input id="addSug" type="number" inputmode="decimal" placeholder="0"></div>
+      <div class="field"><label>Protein (g)</label><input id="addProt" type="number" inputmode="decimal" placeholder="0"></div>
+    </div>
+  </div>
+  <div id="blockKnown" class="hide">
+    <div class="field"><label>Points for this amount</label><input id="addKnownPts" type="number" inputmode="decimal" min="0" step="0.5" value="0"></div>
+  </div>
+
+  <div class="preview">
+    <div>
+      <div class="big tabular" id="addPreview">0 pts</div>
+      <div class="hint">SmartPoints for this entry</div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);text-align:right">
+      <div>Cal <span id="pvCal" class="tabular">0</span></div>
+      <div>Sat <span id="pvSat" class="tabular">0</span></div>
+      <div>Sug <span id="pvSug" class="tabular">0</span></div>
+      <div>Prot <span id="pvProt" class="tabular">0</span></div>
+    </div>
+  </div>
+
+  <div id="quickWrap">
+    <div class="hint" style="margin-bottom:2px">Quick add</div>
+    <div class="chips" id="quickChips"></div>
+  </div>
+
+  <label class="check"><input type="checkbox" id="addSaveCustom" style="width:auto"> Save as a food I can reuse</label>
+
+  <button class="btn" id="addSave" style="margin-top:8px">Add to log</button>
+  <button class="btn ghost small" id="addSaveRecipe" style="margin-top:8px">＋ Add to recipe</button>
+<button class="btn ghost small" id="scanFromSheet" style="margin-top:8px">📷 Scan barcode</button>
+  <button class="btn ghost hide" id="btnDeleteEntry" style="margin-top:8px">Delete this entry</button>
+</div>
+
+<!-- ============ ACTIVITY SHEET ============ -->
+<div class="sheet" id="xSheet">
+  <div class="grab"></div>
+  <h2 id="xTitle">Log activity</h2>
+  <button class="close" id="xSheetClose" aria-label="Close">×</button>
+  <div class="field">
+    <label>Activity</label>
+    <input id="xName" type="text" list="xActs" placeholder="e.g. Brisk walk" autocomplete="off">
+    <datalist id="xActs">
+      <option>Brisk walk</option><option>Walking</option><option>Running</option>
+      <option>Cycling</option><option>Swimming</option><option>Strength training</option>
+      <option>Yoga</option><option>Hiking</option><option>Elliptical</option>
+      <option>Jump rope</option><option>Soccer</option><option>Basketball</option>
+      <option>Tennis</option><option>Stairs</option><option>Housework</option>
+    </datalist>
+  </div>
+  <div class="field"><label>Date</label><input id="xDate" type="date"></div>
+  <div class="field"><label>Minutes</label><input id="xMin" type="number" inputmode="decimal" min="1" step="5" placeholder="e.g. 45"></div>
+  <div class="seg" id="xIntSeg">
+    <button type="button" data-int="light">Light</button>
+    <button type="button" data-int="moderate" class="on">Moderate</button>
+    <button type="button" data-int="vigorous">Vigorous</button>
+  </div>
+  <div class="preview">
+    <div>
+      <div class="big tabular" id="xPreview">0 pts</div>
+      <div class="hint">Activity points earned</div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);text-align:right">
+      <div>round(min × intensity ÷ 60)</div>
+      <div>Light 1 · Mod 2 · Vig 3</div>
+    </div>
+  </div>
+  <button class="btn" id="xSave" style="margin-top:8px">Add activity</button>
+  <button class="btn ghost hide" id="xDelete" style="margin-top:8px">Delete this activity</button>
+</div>
+
+<div class="sheet" id="recipeSheet">
+  <div class="grab"></div>
+  <h2 id="rTitle">New recipe</h2>
+  <button class="close" id="rSheetClose" aria-label="Close">×</button>
+  <div class="field"><label>Recipe name</label><input id="rName" type="text" placeholder="e.g. Overnight oats" autocomplete="off"></div>
+  <div class="field"><label>Servings</label><input id="rServings" type="number" inputmode="decimal" min="0.5" step="0.5" value="1"></div>
+  <div class="field">
+    <label>Ingredients</label>
+    <div id="rIngredients"></div>
+    <button class="btn ghost" id="rAddIng" style="margin-top:8px">+ Add ingredient</button>
+<button class="btn ghost small" id="scanFromRecipe" style="margin-top:8px">📷 Scan barcode for ingredient</button>
+  </div>
+  <div class="preview">
+    <div>
+      <div class="big tabular" id="rTotal">0 pts</div>
+      <div class="hint">Total for the whole recipe</div>
+    </div>
+    <div style="text-align:right">
+      <div class="big tabular" id="rPer">0 pts</div>
+      <div class="hint">Per serving</div>
+    </div>
+  </div>
+  <label class="check"><input type="checkbox" id="rLog" style="width:auto"> Log one serving now</label>
+  <button class="btn" id="rSave" style="margin-top:8px">Save recipe</button>
+  <button class="btn ghost hide" id="rDelete" style="margin-top:8px">Delete this recipe</button>
+</div>
+
+<!-- Scanner modal -->
+<div class="scrim" id="scanScrim"></div>
+<div class="sheet scan-sheet" id="scanSheet" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sheet-hd">
+    <h3>Barcode Scanner</h3>
+    <button class="close" id="scanClose" aria-label="Close">×</button>
+  </div>
+  <div id="scanBody">
+    <!-- Camera -->
+    <div id="scanCameraWrap" style="display:none">
+      <div style="position:relative;width:100%;max-height:260px;background:#000;border-radius:16px;overflow:hidden">
+        <video id="scanVideo" style="width:100%;display:block" playsinline muted></video>
+        <div id="scanHint" style="position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,.6);color:#fff;text-align:center;padding:8px;font-size:13px">
+          Point camera at barcode
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+        <button class="btn" id="scanCapture" style="flex:1">📸 Scan frame</button>
+        <button class="btn ghost small" id="scanCameraToggle">Camera not ready? Try again</button>
+      </div>
+      <div id="scanCaptureStatus" style="margin-top:8px;font-size:13px;color:var(--muted);min-height:16px"></div>
+      <div id="scanThumbWrap" style="margin-top:8px;display:none">
+        <p class="hint" style="margin:0 0 4px">Captured frame</p>
+        <img id="scanThumb" alt="captured frame" style="max-width:100%;border-radius:12px;display:block">
+      </div>
+    </div>
+
+    <!-- Manual entry -->
+    <div style="margin-top:14px">
+      <label class="lbl">Enter barcode / product code manually</label>
+      <div class="row" style="gap:8px;align-items:stretch">
+        <input id="scanCode" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 012345678905" style="flex:1">
+        <button class="btn" id="scanSearch" style="width:auto">Search</button>
+      </div>
+    </div>
+
+    <p id="scanHttpsWarn" class="hint" style="margin:14px 0 0;display:none">
+      Camera scanning needs HTTPS. Install as a PWA or open via <code>http://localhost</code> to use the camera.
+      You can still enter barcodes manually.
+    </p>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="zxing-browser.min.js"></script>
+<script src="foods.js"></script>
+<script>
+'use strict';
+/* =========================================================
+   WW Logger — WW SmartPoints tracker (single-file PWA)
+   ========================================================= */
+
+/* ---------- SmartPoints formula ---------- */
+function smartPoints(cal, sat, sug, prot){
+  const v = 0.0305*cal + 0.275*sat + 0.12*sug - 0.098*prot;
+  return Math.max(0, Math.round(v));
+}
+function ptsLabel(p){ const r = Math.round((+p||0)*2)/2; return Number.isInteger(r)? String(r) : r.toFixed(1); }
+
+/* ---------- food database (USDA SR Legacy + FNDDS, bundled in foods.js) ----------
+   Each row, per 100 g: [id, name, group, cal, fat, protein, carb, sugar, fiber, satFat, servingG, servingDesc, cal200g] */
+const FOODS = (typeof window!=='undefined' && window.STICKY_FOODS) ? window.STICKY_FOODS : [];
+const FOOD_LOW = FOODS.map(r => r && r[1] ? String(r[1]).toLowerCase() : '');
+let sheetFood = null; // { per100:{cal,sat,sug,prot}, grams, group, name }
+const round1 = v => Math.round((+v||0)*10)/10;
+
+function foodDefaultG(row){ let g = +row[10]; if(!g || g<=0 || isNaN(g)) g = 100; return g; }
+function foodPer100(row){
+  return { cal:+row[3]||0, sat:+row[9]||0, sug:+row[7]||0, prot:+row[5]||0 };
+}
+function foodPointsForGrams(per100, g){
+  const f = g/100;
+  return smartPoints(per100.cal*f, per100.sat*f, per100.sug*f, per100.prot*f);
+}
+function foodSub(row){
+  const g = foodDefaultG(row);
+  const grp = (row[2] && String(row[2])!=='NULL') ? String(row[2]) : '';
+  let desc = (row[11] && String(row[11])!=='NULL') ? String(row[11]).trim() : '';
+  if(/^1 serving$/i.test(desc)) desc = '';
+  let s = grp ? grp + ' · ' : '';
+  s += g + ' g';
+  if(desc) s += ' (' + desc + ')';
+  return s;
+}
+// Prefer matches that start with the query, then the rest; capped so the phone stays snappy.
+function searchDB(q, limit){
+  limit = limit || 40;
+  if(!FOOD_LOW.length || !q) return [];
+  const starts = [], includes = [];
+  for(let i=0;i<FOOD_LOW.length;i++){
+    const low = FOOD_LOW[i];
+    if(!low) continue;
+    const at = low.indexOf(q);
+    if(at===0) starts.push(i);
+    else if(at>0) includes.push(i);
+  }
+  return starts.concat(includes).slice(0, limit);
+}
+
+/* ---------- amount unit conversions (g / oz / tbsp / tsp / cup) ---------- */
+// 1 avoirdupois ounce of mass = 28.3495 g (exact). Volume units are approximate:
+// a tablespoon of a dry or liquid food differs by density, so we key off the food's
+// name to pick grams-per-tablespoon, falling back to water when nothing matches.
+const OZ_G = 28.3495;
+const WATER_G_PER_TBSP = 15;            // ~5 g/tsp, 240 g/cup — the neutral fallback
+// Ordered [keywords, gPerTbsp]; first group wins (substring match on the lowercased name).
+const DENSITY_BY_TBSP = [
+  ['oil','olive oil','vegetable oil','canola','coconut oil','coconut'], 13.6,
+  ['butter','ghee','margarine'], 11.3,            // "butter" also catches peanut/almond butter
+  ['flour','oatmeal','cornmeal','farina','oats','grain'], 7.9,
+  ['sugar'], 12.5,                                // bare "sugar" covers brown/powdered/white
+  ['honey'], 21,
+  ['evaporated','condensed','cream'], 13,
+  ['milk','formula'], 12.5,
+  ['yogurt','curd'], 14,
+  ['peanut butter','almond butter','peanut','nut','tahini'], 9,
+  ['rice','oat','cereal','quinoa'], 5.5,
+  ['water','juice','soda','drink','coffee','tea','beer','wine','seltzer'], 15
+];
+const UNIT_LABELS = {g:'g', oz:'oz', tbsp:'tbsp', tsp:'tsp', cup:'cup'};
+function unitLabel(u){ return UNIT_LABELS[u] || 'g'; }
+function unitIsVolume(u){ return u!=='g' && u!=='oz'; }   // oz is mass, so only tbsp/tsp/cup are volume
+function gramsPerTbsp(name){
+  const k = (name||'').toLowerCase();
+  for(let i=0;i<DENSITY_BY_TBSP.length;i+=2){
+    if(DENSITY_BY_TBSP[i].some(kw => k.includes(kw))) return DENSITY_BY_TBSP[i+1];
+  }
+  return WATER_G_PER_TBSP;                 // neutral water-based fallback
+}
+// Amount in the chosen unit -> grams for the given food name.
+function unitToGrams(amount, u, name){
+  const a = +amount || 0;
+  if(u==='oz') return a * OZ_G;
+  const perTbsp = gramsPerTbsp(name);
+  if(u==='tbsp') return a * perTbsp;
+  if(u==='tsp')  return a * perTbsp / 3;
+  if(u==='cup')  return a * perTbsp * 16;
+  return a;                                // grams
+}
+// Grams -> an amount in the chosen unit, rounded for the number input.
+function gramsToUnit(g, u, name){
+  g = +g || 0;
+  if(u==='oz') return Math.round(g / OZ_G * 100)/100;
+  const perTbsp = gramsPerTbsp(name);
+  if(u==='tbsp') return Math.round(g / perTbsp * 100)/100;
+  if(u==='tsp')  return Math.round((g / perTbsp * 3) * 100)/100;
+  if(u==='cup')  return Math.round((g / (perTbsp*16)) * 100)/100;
+  return Math.round(g*10)/10;
+}
+// Which unit the add-sheet amount control is currently set to.
+function currentUnit(){
+  const on = $('addUnitSeg').querySelector('button.on');
+  return on ? on.getAttribute('data-u') : 'g';
+}
+
+/* ---------- 0-point foods (WW "Green List" style) ---------- */
+const ZERO_FOODS = {
+  'Fruit (fresh, whole)': [
+    'apple','apricot','banana','blackberry','blueberry','boysenberry','cherry','cranberry (fresh)','currant',
+    'fig','grape','grapefruit','gooseberry','guava','huckleberry','kiwi','lemon','lime','mandarin','mulberry',
+    'nectarine','orange','papaya','peach','pear','persimmon','pineapple','plum','pomegranate','raspberry',
+    'soursop','strawberry','tangerine','watermelon','cantaloupe','honeydew','muskmelon','loquat','quince','tomato'
+  ],
+  'Vegetables (non-starchy)': [
+    'arugula','asparagus','artichoke','bamboo shoots','bean sprouts','beet greens','bell pepper','broccoli',
+    'brussels sprouts','cabbage','cauliflower','celery','chard','chili pepper','chives','cucumber','endive',
+    'escarole','fennel','garlic','garlic scapes','ginger','green onion','jicama','kale','leek','lettuce',
+    'mushroom','okra','onion','pea (snow / edamame)','poblano','pumpkin (fresh)','radish','rhubarb','rutabaga',
+    'sorrel','spinach','squash (zucchini / butternut / acorn)','tomatillo','turnip','watercress','zucchini',
+    'olive','pickles','sauerkraut','cucumber (dill)'
+  ],
+  'Lean protein & seafood': [
+    'egg white','chicken breast','skinless chicken','turkey breast','skinless turkey','shrimp','lobster','crab',
+    'clams','mussels','oysters','scallops','squid / calamari','tofu (firm)','cod','haddock','halibut','flounder',
+    'pollock','sole','sea bass','tilapia','catfish','tuna (canned in water)','canned sardines (water)'
+  ],
+  'Dairy (fat-free / nonfat)': [
+    'skim milk','fat-free milk','fat-free plain yogurt','fat-free cottage cheese','nonfat cheese'
+  ],
+  'Drinks (zero / diet)': [
+    'water','sparkling water','seltzer','black coffee','black tea','herbal tea','unsweetened iced tea',
+    'diet soda','sugar-free soda','zero-calorie drink','light beer','club soda'
+  ],
+  'Other': [
+    'egg white','herbs & spices (small amounts)','vinegar','yellow mustard','hot sauce (small)',
+    'sugar-free jelly','canned black beans (0 pts in WW)'
+  ]
+};
+const ZERO_NAMES = new Set(Object.values(ZERO_FOODS).flat().map(n => n.trim().toLowerCase()));
+
+/* ---------- Common foods (approx. per-serving macros) ---------- */
+const COMMON_FOODS = [
+  {name:'Grilled chicken breast (4 oz)', cal:130, sat:0.5, sug:0, prot:26},
+  {name:'Chicken thigh, grilled (4 oz)', cal:197, sat:3, sug:0, prot:31},
+  {name:'Turkey breast (4 oz)', cal:170, sat:0.5, sug:0, prot:31},
+  {name:'Beef steak (6 oz)', cal:310, sat:9, sug:0, prot:29},
+  {name:'Ground beef 80/20 (3 oz)', cal:250, sat:6, sug:0, prot:20},
+  {name:'Salmon (4 oz)', cal:180, sat:1.5, sug:0, prot:25},
+  {name:'Shrimp (3 oz, cooked)', cal:84, sat:0, sug:0.3, prot:18},
+  {name:'Tuna, canned in water (3 oz)', cal:100, sat:0, sug:0, prot:22},
+  {name:'Tofu, firm (3 oz)', cal:90, sat:0, sug:0.5, prot:11},
+  {name:'Egg (large, whole)', cal:72, sat:1.6, sug:0, prot:6},
+  {name:'Egg white (1 large)', cal:17, sat:0, sug:0, prot:3.6},
+  {name:'Greek yogurt, plain (6 oz)', cal:100, sat:0.5, sug:6, prot:17},
+  {name:'Yogurt, plain (1 cup)', cal:150, sat:2, sug:12, prot:8},
+  {name:'Skim milk (1 cup)', cal:83, sat:0, sug:12, prot:8},
+  {name:'Whole milk (1 cup)', cal:149, sat:5.7, sug:12, prot:8},
+  {name:'Cheddar cheese (1 oz)', cal:115, sat:6.3, sug:0.1, prot:7},
+  {name:'White bread (1 slice)', cal:70, sat:0.1, sug:1.5, prot:2.5},
+  {name:'Whole wheat bread (1 slice)', cal:81, sat:0.1, sug:1.8, prot:3},
+  {name:'Bagel (1 medium)', cal:250, sat:1.5, sug:4, prot:10},
+  {name:'Tortilla, flour (8")', cal:140, sat:2.5, sug:1.5, prot:5},
+  {name:'White rice (1 cup, cooked)', cal:205, sat:0, sug:0.7, prot:4},
+  {name:'Brown rice (1 cup, cooked)', cal:216, sat:0, sug:0.6, prot:5},
+  {name:'Pasta (1 cup, cooked)', cal:220, sat:0, sug:0.7, prot:8},
+  {name:'Mac & cheese (1 cup)', cal:300, sat:3, sug:2, prot:8},
+  {name:'Oatmeal (1 cup, cooked)', cal:154, sat:0.3, sug:0.4, prot:6},
+  {name:'Granola (1/2 cup)', cal:200, sat:3, sug:10, prot:4},
+  {name:'Cereal, standard (1 cup)', cal:100, sat:0.1, sug:7, prot:2},
+  {name:'Peanut butter (2 tbsp)', cal:188, sat:4.5, sug:4, prot:8},
+  {name:'Almonds (1 oz)', cal:164, sat:0, sug:2, prot:6},
+  {name:'Cashews (1 oz)', cal:158, sat:0.5, sug:1, prot:5},
+  {name:'Avocado (half)', cal:160, sat:2.1, sug:0.5, prot:2},
+  {name:'Olive oil (1 tbsp)', cal:119, sat:1.6, sug:0, prot:0},
+  {name:'Butter (1 tbsp)', cal:102, sat:7.6, sug:0, prot:0},
+  {name:'Mayonnaise (1 tbsp)', cal:94, sat:1, sug:0, prot:0.2},
+  {name:'Potato chips (1 oz)', cal:152, sat:1.5, sug:0.5, prot:2},
+  {name:'Cheetos (1 oz)', cal:160, sat:3, sug:1, prot:3},
+  {name:'Popcorn, air-popped (1 cup)', cal:31, sat:0, sug:0, prot:1},
+  {name:'French fries, medium', cal:365, sat:1, sug:0, prot:4},
+  {name:'Pizza, pepperoni (1 slice)', cal:313, sat:5.5, sug:4, prot:13},
+  {name:'Pizza, cheese (1 slice)', cal:285, sat:6, sug:2, prot:12},
+  {name:'Hamburger, beef (1)', cal:350, sat:6, sug:3, prot:20},
+  {name:'Chicken nuggets (6)', cal:290, sat:6, sug:1, prot:16},
+  {name:'Taco, meat (1)', cal:160, sat:3, sug:1, prot:6},
+  {name:'Burrito, beef (1)', cal:500, sat:10, sug:8, prot:20},
+  {name:'Sushi roll (6 pc)', cal:250, sat:0.5, sug:2, prot:8},
+  {name:'Chocolate chip cookie', cal:220, sat:5, sug:15, prot:2},
+  {name:'Dark chocolate (1 square)', cal:45, sat:2, sug:1.7, prot:0.5},
+  {name:'Donut (1)', cal:250, sat:7, sug:12, prot:4},
+  {name:'Muffin (1)', cal:260, sat:8, sug:9, prot:5},
+  {name:'Banana (medium)', cal:105, sat:0.1, sug:14, prot:1},
+  {name:'Apple (medium)', cal:95, sat:0, sug:19, prot:0},
+  {name:'Orange (medium)', cal:62, sat:0, sug:12, prot:1},
+  {name:'Strawberries (1 cup)', cal:49, sat:0, sug:11, prot:1},
+  {name:'Blueberries (1 cup)', cal:84, sat:0, sug:15, prot:1},
+  {name:'Watermelon (1 cup)', cal:46, sat:0, sug:9, prot:0.6},
+  {name:'Broccoli (1 cup, raw)', cal:31, sat:0, sug:2, prot:3},
+  {name:'Spinach (1 cup, raw)', cal:7, sat:0, sug:0.4, prot:1},
+  {name:'Coca-Cola (20 oz)', cal:240, sat:0, sug:65, prot:0},
+  {name:'Diet soda (12 oz)', cal:0, sat:0, sug:0, prot:0},
+  {name:'Orange juice (1 cup)', cal:112, sat:0, sug:26, prot:1.2},
+  {name:'Black coffee', cal:2, sat:0, sug:0, prot:0},
+  {name:'Latte, whole milk (12 oz)', cal:190, sat:5, sug:14, prot:10},
+  {name:'Smoothie (12 oz)', cal:150, sat:0, sug:25, prot:4},
+  {name:'Beer, regular (12 oz)', cal:154, sat:0, sug:6, prot:1},
+  {name:'Wine (5 oz)', cal:125, sat:0, sug:1.5, prot:0.5},
+  {name:'Honey (1 tbsp)', cal:64, sat:0, sug:17, prot:0},
+  {name:'Ketchup (1 tbsp)', cal:20, sat:0, sug:4, prot:0},
+  {name:'Canned black beans (1/2 cup)', cal:110, sat:0, sug:0, prot:7},
+  {name:'Lentils, cooked (1/2 cup)', cal:115, sat:0, sug:1.8, prot:9}
+];
+
+/* ---------- state ---------- */
+const KEY = 'sticky.v1';      // the one browser store this device keeps (auto-saved on every change)
+const DEFAULT = {
+  profile: {sex:'F', age:35, heightUnit:'in', height:65, weightUnit:'lb', weight:150, activity:'light', goal:'lose'},
+  target: {daily:28, cushion:10},
+  weekStartDay: 0,      // 0=Mon (WW default) … 6=Sun
+  weightUnit: 'lb',     // check-in display unit; weight stored in kg
+  entries: [],          // {id, date:YYYY-MM-DD, meal, name, grams, cal, sat, sug, prot, pts, custom}
+  exercise: [],         // {id, date, activity, minutes, intensity, points}
+  weight: [],           // {id, date, kg, lb}  check-ins
+  weightGoal: null,     // target weight in kg (canonical), or null when unset
+  weightGoalDate: null, // optional 'YYYY-MM-DD' target date
+  custom: [],
+  favorites: [],
+  recent: [],
+  theme:'auto',
+  recipes: [],        // {id, name, servings, ingredients:[{name,amount,unit,points,per100?}], total, perServing}
+  backup: {enabled:true, intervalDays:7, lastRun:null},    // weekly auto-backup reminder
+  trend: {weeks:{unit:'weeks',count:10}, weight:{unit:'months',count:12}}  // chart ranges
+};
+// Normalize the newer optional keys for old saved files / imports.
+function withNewKeys(o){
+  o = o || {};
+  o.recipes = Array.isArray(o.recipes) ? o.recipes : [];
+  o.backup = Object.assign({enabled:true, intervalDays:7, lastRun:null}, o.backup||{});
+  if(typeof o.backup.intervalDays!=='number' || o.backup.intervalDays<1) o.backup.intervalDays = 7;
+  if(o.backup.lastRun!=null && typeof o.backup.lastRun!=='number') o.backup.lastRun = null;
+  o.trend = Object.assign({weeks:{unit:'weeks',count:10}, weight:{unit:'months',count:12}}, o.trend||{});
+  o.trend.weeks  = Object.assign({unit:'weeks', count:10},  o.trend.weeks ||{});
+  o.trend.weight = Object.assign({unit:'months',count:12},   o.trend.weight||{});
+  return o;
+}
+let state = load();
+function load(){
+  // Auto-loaded from this device's browser store on every open — your data comes back by itself.
+  try{
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if(!s) return JSON.parse(JSON.stringify(DEFAULT));
+    return withNewKeys({
+      profile:{...DEFAULT.profile, ...(s.profile||{})},
+      target:{...DEFAULT.target, ...(s.target||{})},
+      weekStartDay: (s.weekStartDay!=null)? s.weekStartDay : DEFAULT.weekStartDay,
+      weightUnit: s.weightUnit || DEFAULT.weightUnit,
+      entries:Array.isArray(s.entries)? s.entries: [],
+      exercise:Array.isArray(s.exercise)? s.exercise: [],
+      weight:Array.isArray(s.weight)? s.weight: [],
+      weightGoal: (typeof s.weightGoal==='number' && isFinite(s.weightGoal))? s.weightGoal : null,
+      weightGoalDate: (typeof s.weightGoalDate==='string' && s.weightGoalDate)? s.weightGoalDate : null,
+      custom:Array.isArray(s.custom)? s.custom: [],
+      favorites:Array.isArray(s.favorites)? s.favorites: [],
+      recent:Array.isArray(s.recent)? s.recent: [],
+      theme: s.theme || 'auto',
+      recipes:Array.isArray(s.recipes)? s.recipes: [],
+      backup:s.backup, trend:s.trend
+    });
+  }catch(e){ return JSON.parse(JSON.stringify(DEFAULT)); }
+}
+const DATA_FILE = 'ww-logger.json';   // the portable copy of your data, inside this folder
+const LS_LAST = 'sticky.lastSaved';   // when your data was last auto-saved on this device
+function save(){
+  // Auto-save: every change is written to this device's browser store the moment you make it.
+  localStorage.setItem(KEY, JSON.stringify(state));
+  markSaved();
+}
+function markSaved(){
+  const t = Date.now();
+  localStorage.setItem(LS_LAST, String(t));
+  updateLastSaved(t);
+}
+function updateLastSaved(t){
+  const el = $('fileLastSaved');
+  if(el) el.textContent = t ? fmtWhen(t) : '—';
+}
+function fmtWhen(t){
+  const m = Math.round((Date.now() - t) / 60000);
+  if(m < 1) return 'just now';
+  if(m < 60) return m + ' min ago';
+  const h = Math.round(m / 60);
+  if(h < 24) return h + ' hr' + (h>1?'s':'') + ' ago';
+  const d = Math.round(h / 24);
+  return d + ' day' + (d>1?'s':'') + ' ago';
+}
+function uid(){ return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
+
+/* ---------- dates ---------- */
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const todayKey = () => ymd(new Date());
+function startOfWeek(d){
+  const x = new Date(d); x.setHours(0,0,0,0);
+  const startDow = ((state.weekStartDay||0) + 1) % 7; // state 0=Mon → getDay 1 … 6=Sun → 0
+  const off = (x.getDay() - startDow + 7) % 7;
+  x.setDate(x.getDate()-off);
+  return x;
+}
+const WSTART_NAMES = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+function inThisWeek(k){ const s=ymd(startOfWeek(new Date())); const e=ymd(new Date(startOfWeek(new Date()).getTime()+6*864e5)); return k>=s && k<=e; }
+const dowShort = d => 'SMTWTSS'[d.getDay()];
+
+/* ---------- target estimate ---------- */
+function estimateDaily(p){
+  const wLb = p.weightUnit==='kg' ? (+p.weight||0)*2.20462 : (+p.weight||0);
+  const hIn = p.heightUnit==='cm' ? (+p.height||0)/2.54 : (+p.height||0);
+  let base = wLb<150?23 : wLb<175?25 : wLb<200?27 : wLb<225?29 : 31;
+  base += p.sex==='M' ? 2 : 0;
+  base += Math.round((hIn-60)/3);
+  const a=+p.age; let ageAdj=0;
+  if(a<25) ageAdj=1; else if(a>=55) ageAdj=-2; else if(a>=45) ageAdj=-1;
+  const act = {sedentary:0,light:3,moderate:5,active:8}[p.activity] || 0;
+  const goalAdj = p.goal==='maintain' ? 3 : 0;
+  return Math.max(15, base + ageAdj + act + goalAdj);
+}
+/* activity points → round(minutes × intensity / 60); Light=1 / Moderate=2 / Vigorous=3 */
+const INTENSITY = { light:1, moderate:2, vigorous:3 };
+const exercisePoints = (minutes, intensity) => Math.max(0, Math.round((+minutes||0) * (INTENSITY[intensity]||0) / 60));
+const exerciseThisWeek = () => sumPoints(state.exercise.filter(e => inThisWeek(e.date)));
+const weeklyTarget = () => (state.target.daily||0)*7 + (state.target.cushion||0) + exerciseThisWeek();
+
+/* ---------- stats ---------- */
+const entriesForDay = k => state.entries.filter(e => e.date===k);
+const sumPoints = list => list.reduce((a,e)=> a + (Number(e.points)||0), 0);
+const dailyUsed = () => sumPoints(entriesForDay(selKey()));
+const weeklyUsed = () => sumPoints(state.entries.filter(e => inSelWeek(e.date)));
+function last7(){
+  const mon = selWeekStart();
+  return Array.from({length:7}, (_,i)=>{
+    const d = new Date(mon.getTime()+i*864e5);
+    const k = ymd(d);
+    return {date:k, label:d.getDate(), dow:dowShort(d), isToday:k===selKey(), used:sumPoints(entriesForDay(k))};
+  });
+}
+
+/* ---- selected-day navigation: the Today tab can browse other days ---- */
+const selDayDate = () => selDayKey ? new Date(selDayKey+'T00:00') : new Date();
+const selKey = () => selDayKey || todayKey();
+function selWeekStart(){ return startOfWeek(selDayDate()); }
+function inSelWeek(dateKey){
+  const ws = selWeekStart();
+  return dateKey >= ymd(ws) && dateKey < ymd(new Date(ws.getTime()+7*864e5));
+}
+const selWeeklyUsed = () => sumPoints(state.entries.filter(e => inSelWeek(e.date)));
+const selExerciseWeek = () => sumPoints(state.exercise.filter(e => inSelWeek(e.date)));
+const selWeeklyTarget = () => (state.target.daily||0)*7 + (state.target.cushion||0) + selExerciseWeek();
+function shiftDay(delta){
+  const d = selDayDate();
+  d.setDate(d.getDate()+delta);
+  selDayKey = ymd(d);
+}
+// Human label for the selected day: "Today" is handled by callers; this is the fallback date string.
+function selDayLabel(){
+  const d = selDayDate();
+  return d.toLocaleDateString(undefined, {weekday:'short', month:'short', day:'numeric'});
+}
+
+/* ---------- food lookup ---------- */
+function findFood(name){
+  const k = (name||'').trim().toLowerCase();
+  if(!k) return null;
+  const c = COMMON_FOODS.find(f => f.name.toLowerCase()===k);
+  if(c) return c;
+  if(ZERO_NAMES.has(k)) return {points:0, zero:true};
+  const cu = state.custom.find(f => f.name.toLowerCase()===k);
+  if(cu) return cu;
+  return null;
+}
+const isFav = name => state.favorites.map(f=>f.toLowerCase()).includes(name.trim().toLowerCase());
+
+/* =========================================================
+   RENDER
+   ========================================================= */
+const $ = id => document.getElementById(id);
+
+function statusFor(used, target){
+  if(used > target) return {cls:'danger', label:'over by '+ptsLabel(used-target)};
+  const left = target - used;
+  if(left <= target*0.25) return {cls:'warn', label:ptsLabel(left)+' left · watch it'};
+  return {cls:'ok', label:ptsLabel(left)+' left · on track'};
+}
+
+function renderTop(){
+  const d = new Date();
+  $('topDate').textContent = d.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+}
+
+function renderToday(){
+  const D = state.target.daily||0;
+  const used = dailyUsed();
+  const remaining = D - used;
+  const wUsed = selWeeklyUsed();
+  const wT = selWeeklyTarget();
+  const wRem = wT - wUsed;
+
+  // day-dependent headings follow the selected day
+  const isToday = selDayKey===null || selKey()===todayKey();
+  const yKey = ymd(new Date(Date.now()-864e5));
+  const isYesterday = !isToday && selKey()===yKey;
+  const dLbl = selDayLabel();
+  $('dayNavDate').textContent = dLbl;
+  $('ringDateTitle').textContent = isToday?'Today': (isYesterday?'Yesterday':dLbl);
+  $('foodDateTitle').textContent = isToday?'Today’s food' : (isYesterday?'Yesterday’s food':'Food on '+dLbl);
+  $('dayJumpToday').classList.toggle('hide', isToday);
+
+  // ring
+  const C = 2*Math.PI*60; // r=60
+  const ratio = D>0 ? Math.min(used/D,1) : 0;
+  const over = remaining < 0;
+  const st = statusFor(used, D);
+  const ring = $('ringProgress');
+  ring.style.strokeDasharray = C;
+  ring.style.strokeDashoffset = C*(1-ratio);
+  ring.style.stroke = st.cls==='danger'?'var(--danger)': st.cls==='warn'?'var(--warn)':'var(--ok)';
+  $('ringNum').textContent = ptsLabel(over ? Math.abs(remaining) : remaining);
+  $('ringLab').textContent = over ? 'over today' : 'pts left today';
+  $('dailySub').innerHTML = '<b class="tabular">'+ptsLabel(used)+'</b> of <b class="tabular">'+ptsLabel(D)+'</b> pts used';
+  const pill = $('dailyStatus');
+  pill.textContent = st.label;
+  pill.className = 'pill status-'+st.cls;
+
+  // weekly
+  const exW = selExerciseWeek();
+  const wkLbl = (selDayKey===null || inThisWeek(selKey())) ? 'this week' : 'that week';
+  const wkTitle = (selDayKey===null || inThisWeek(selKey())) ? 'This week' : 'Week of '+dLbl;
+  $('weekTitle').textContent = wkTitle;
+  $('wRemaining').textContent = ptsLabel(wRem) + ' left';
+  const wbar = $('wBar');
+  wbar.style.width = (wT>0 ? Math.min(wUsed/wT,1)*100 : 0) + '%';
+  wbar.style.background = wRem<0?'var(--danger)': (wRem<=wT*0.2?'var(--warn)':'var(--ok)');
+  $('wSub').innerHTML = '<b class="tabular">'+ptsLabel(wUsed)+'</b> of <b class="tabular">'+ptsLabel(wT)+'</b> pts '+wkLbl+
+    (exW>0 ? ' · <b class="tabular">+'+ptsLabel(exW)+'</b> activity' : '');
+
+  renderActivity();
+
+  // 7-day mini
+  const maxD = Math.max(D, 1);
+  $('weekMini').innerHTML = last7().map(d=>{
+    const h = Math.min(d.used/maxD,1.18)*100;
+    const col = d.used>maxD ? 'var(--danger)' : d.used>maxD*0.75 ? 'var(--warn)' : 'var(--ok)';
+    return '<div class="d'+(d.isToday?' today':'')+'">'+
+      '<div class="bar"><i style="height:'+Math.max(h,4)+'%;background:'+col+'"></i></div>'+
+      '<div class="lbl">'+d.dow+'</div>'+
+      '<div class="val">'+(d.used?ptsLabel(d.used):'·')+'</div></div>';
+  }).join('');
+
+  // entries
+  renderEntries();
+}
+
+function renderEntries(){
+  const list = entriesForDay(selKey()).slice().sort((a,b)=> (a.time||'').localeCompare(b.time||''));
+  $('entTotal').textContent = ptsLabel(sumPoints(list)) + ' pts';
+  const el = $('entList');
+  if(!list.length){
+    const when = (selDayKey===null || selKey()===todayKey()) ? 'today' : selDayLabel();
+    el.innerHTML = '<div class="empty"><div class="ico">🍽️</div>No food logged yet '+when+'.<br>Tap the <b>+</b> to add something.</div>';
+    return;
+  }
+  el.innerHTML = list.map(e=>{
+    const t = e.time ? new Date(e.time).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}) : '';
+    return '<div class="ent-row" data-edit="'+e.id+'">'+
+      '<div class="meal-chip">'+esc(e.meal)+'</div>'+
+      '<div class="ent-main"><div class="ent-name">'+esc(e.name)+'</div><div class="ent-time">'+t+'</div></div>'+
+      '<div class="ent-pts">'+ptsLabel(e.points)+'<span style="font-size:10px;color:var(--muted);font-weight:600"> pts</span></div>'+
+      '<button class="ent-del" data-del="'+e.id+'" aria-label="delete">✕</button></div>';
+  }).join('');
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function cap(s){ s=String(s||''); return s ? s[0].toUpperCase()+s.slice(1) : ''; }
+
+function renderActivity(){
+  const selWk = selDayKey===null || inThisWeek(selKey());
+  const wkWord = selWk ? 'this week' : 'that week';
+  const list = state.exercise.filter(e => inSelWeek(e.date)).slice().sort((a,b)=> (a.date||'').localeCompare(b.date||''));
+  const total = sumPoints(list);
+  $('exTotal').textContent = ptsLabel(total) + ' pts';
+  $('exSub').textContent = list.length ? 'Earned '+wkWord+' · keep moving to add more.' : 'Move to earn points toward '+wkWord+'’s allowance.';
+  const el = $('exList');
+  if(!list.length){
+    el.innerHTML = '<div class="empty"><div class="ico">🏃</div>No activity logged '+wkWord+'.<br>Log a walk, workout or class to earn points.</div>';
+    return;
+  }
+  el.innerHTML = list.map(e=>{
+    const t = new Date(e.date+'T00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+    return '<div class="ent-row" data-exedit="'+e.id+'">'+
+      '<div class="meal-chip">'+esc(cap(e.intensity))+'</div>'+
+      '<div class="ent-main"><div class="ent-name">'+esc(e.activity||'Activity')+'</div>'+
+      '<div class="ent-time">'+t+' · '+esc(String(e.minutes||0))+' min</div></div>'+
+      '<div class="ent-pts">+'+ptsLabel(e.points||0)+'<span style="font-size:10px;color:var(--muted);font-weight:600"> pts</span></div>'+
+      '<button class="ent-del" data-exdel="'+e.id+'" aria-label="delete">✕</button></div>';
+  }).join('');
+}
+
+function renderFoods(){
+  const q = ($('foodSearch').value||'').trim().toLowerCase();
+  const F = currentFilter;
+  const match = n => !q || n.toLowerCase().includes(q);
+  let out = '';
+
+  // discoverability hint for the bundled USDA database
+  const dbNote = $('dbNote');
+  if(dbNote){
+    dbNote.textContent = q
+      ? ''
+      : (FOOD_LOW.length ? 'Tip: type to search 14,000+ USDA foods — points fill in automatically.' : '');
+  }
+
+  const section = (title, items) => {
+    if(!items.length) return '';
+    return '<div class="grp"><h4>'+title+'</h4>'+ items.map(rowHTML).join('') +'</div>';
+  };
+  const rowHTML = it => {
+    const pts = it.zero ? '0' : (it.points!=null ? ptsLabel(it.points) : (it.cal!=null ? ptsLabel(smartPoints(it.cal,it.sat,it.sug,it.prot)) : '—'));
+    const name = it.serving
+      ? '<div class="fn has-sub"><span class="fn-name">'+esc(it.name)+'</span><span class="sub">per serving · '+esc(it.serving)+'</span></div>'
+      : '<div class="fn">'+esc(it.name)+'</div>';
+    return '<div class="food-row" data-add="'+esc(it.name)+'" data-kind="'+(it.zero?'zero':it.kind)+'">'+
+      name +
+      (it.zero?'<span class="fp zero">0 pts</span>':'<span class="fp">'+pts+' pts</span>')+
+      '<button class="fav'+(isFav(it.name)?' on':'')+'" data-fav="'+esc(it.name)+'" aria-label="favorite">'+(isFav(it.name)?'★':'☆')+'</button>'+
+      '</div>';
+  };
+  const dbRowHTML = it =>
+    '<div class="food-row db" data-db="'+it.db+'">'+
+      '<div class="fn"><span class="fn-name">'+esc(it.name)+'</span><span class="sub">'+esc(it.sub)+'</span></div>'+
+      '<span class="fp'+(it.zero?' zero':'')+'">'+(it.zero?'0':it.pts)+' pts</span>'+
+      '<button class="fav'+(isFav(it.name)?' on':'')+'" data-fav="'+esc(it.name)+'" aria-label="favorite">'+(isFav(it.name)?'★':'☆')+'</button>'+
+      '</div>';
+
+  // 1) USDA food database — only while the user is typing
+  if(q && FOOD_LOW.length){
+    const idxs = searchDB(q, 40);
+    if(idxs.length){
+      const items = idxs.map(i=>{
+        const row = FOODS[i];
+        const g = foodDefaultG(row);
+        const pts = foodPointsForGrams(foodPer100(row), g);
+        return { name: row[1], db: i, sub: foodSub(row), zero: pts===0, pts: ptsLabel(pts) };
+      });
+      out += '<div class="grp"><h4>Food database <span class="hint">· USDA · '+idxs.length+' shown</span></h4>'+ items.map(dbRowHTML).join('') +'</div>';
+    }
+  }
+
+  // 2) curated lists (zero / common / favorites / custom), filtered by the query
+  if(F==='all' || F==='zero'){
+    for(const cat in ZERO_FOODS){
+      const items = ZERO_FOODS[cat].filter(match).map(n=>({name:n, zero:true, kind:'zero'}));
+      out += section(cat, items);
+    }
+  }
+  if(F==='all' || F==='common'){
+    const items = COMMON_FOODS.filter(f=>match(f.name)).map(f=>({name:f.name, kind:'common', cal:f.cal, sat:f.sat, sug:f.sug, prot:f.prot}));
+    out += section('Common foods', items);
+  }
+  if(F==='fav'){
+    const items = state.favorites.filter(n=>match(n)).map(n=>{
+      const f = findFood(n);
+      return {name:n, kind:'fav', zero:f&&f.zero, points:f&&f.points, cal:f&&f.cal, sat:f&&f.sat, sug:f&&f.sug, prot:f&&f.prot};
+    });
+    out += section('Favorites', items);
+    // Favorited recipes surface here too, in their own group below the favorite foods.
+    const favRecs = state.recipes.filter(r=>r.fav && match(r.name));
+    if(favRecs.length) out += '<div class="grp"><h4>Favorite recipes</h4>'+ favRecs.map(recipeRowHTML).join('')+'</div>';
+  }
+  if(F==='all' || F==='custom'){
+    const items = state.custom.filter(f=>match(f.name)).map(f=>({name:f.name, kind:'custom', points:f.points, cal:f.cal, sat:f.sat, sug:f.sug, prot:f.prot, zero:f.zero}));
+    out += section('Custom foods', items);
+  }
+  if(F==='all'){
+    const ings = state.recipes.filter(r=>match(r.name)).sort((a,b)=>(b.fav?1:0)-(a.fav?1:0));
+    if(ings.length) out += '<div class="grp"><h4>Recipes</h4>'+ ings.map(recipeRowHTML).join('')+'</div>';
+  }
+  if(F==='recipes'){
+    const ings = state.recipes.filter(r=>match(r.name)).sort((a,b)=>(b.fav?1:0)-(a.fav?1:0));
+    out += ings.length
+      ? '<div class="grp"><h4>Recipes</h4>'+ ings.map(recipeRowHTML).join('')+'</div>'
+      : '<div class="empty"><div class="ico">📖</div>'
+        + (q ? 'No recipes match <b>'+esc(q)+'</b>.'
+             : 'No recipes yet.<br>Tap <b>+ New recipe</b> to build one and log it in a single tap.')
+        + '</div>';
+  }
+
+  const noneMsg = q
+    ? '<div class="empty"><div class="ico">🔍</div>No foods match <b>'+esc(q)+'</b>.<br>Try another name, or tap <b>+</b> to log it by hand.</div>'
+    : '<div class="empty"><div class="ico">🍽️</div>Search above, or tap <b>+</b> to add a food.</div>';
+  $('foodsList').innerHTML = out || noneMsg;
+}
+
+function renderYou(){
+  const p = state.profile;
+  $('pAge').value = p.age;
+  $('pHeight').value = p.height;
+  $('pWeight').value = p.weight;
+  $('pActivity').value = p.activity;
+  setSeg($('sexSeg'), 'sex', p.sex);
+  setSeg($('goalSeg'), 'goal', p.goal);
+  setUnit($('htUnit'), p.heightUnit);
+  setUnit($('wtUnit'), p.weightUnit);
+  setSeg($('themeSeg'), 'theme', state.theme, true);
+
+  $('tDaily').value = state.target.daily;
+  $('tCushion').value = state.target.cushion;
+  if($('weekStart')) $('weekStart').value = String(state.weekStartDay||0);
+  updateEstimate();
+  updateTargetInfo();
+}
+function updateEstimate(){
+  const d = estimateDaily(state.profile);
+  $('estDaily').textContent = d;
+  $('estWeekly').textContent = d*7 + (state.target.cushion||0);
+}
+function updateTargetInfo(){
+  const D = state.target.daily||0;
+  // The You-tab summary always reflects the real current day/week, not a browsed day.
+  const todayUsed = sumPoints(entriesForDay(todayKey()));
+  const wkUsed = sumPoints(state.entries.filter(e => inThisWeek(e.date)));
+  const wkTarget = weeklyTarget();
+  $('tWeekly').textContent = ptsLabel(wkTarget);
+  $('tToday').textContent = ptsLabel(todayUsed)+' / '+ptsLabel(D);
+  $('tWeek').textContent = ptsLabel(wkUsed)+' / '+ptsLabel(wkTarget);
+}
+
+function setSeg(seg, key, val, skipTheme){
+  [...seg.querySelectorAll('button')].forEach(b=>{
+    b.classList.toggle('on', b.getAttribute('data-'+key)===val);
+  });
+}
+function setUnit(seg, val){
+  [...seg.querySelectorAll('button')].forEach(b=> b.classList.toggle('on', b.getAttribute('data-u')===val));
+}
+
+/* =========================================================
+   WEEKS — past-weeks history + chart
+   ========================================================= */
+// One object per week going back `n` weeks; oldest first (for the chart), newest-first when rendered.
+/* ---- trend ranges: bucket points (weeks tab) by days / weeks / months / years ---- */
+function startOfUnit(d, unit){
+  const x = new Date(d); x.setHours(0,0,0,0);
+  if(unit==='weeks') return startOfWeek(x);
+  if(unit==='months'){ x.setDate(1); return x; }
+  if(unit==='years'){ x.setMonth(0,1); return x; }
+  return x; // days
+}
+function addUnit(d, n, unit){
+  const x = new Date(d);
+  if(unit==='weeks') x.setDate(x.getDate()+7*n);
+  else if(unit==='months') x.setMonth(x.getMonth()+n);
+  else if(unit==='years') x.setFullYear(x.getFullYear()+n);
+  else x.setDate(x.getDate()+n);
+  return x;
+}
+function periodLabel(start, end, unit){
+  if(unit==='days') return start.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  if(unit==='weeks') return weekRange(start,end);
+  if(unit==='months') return start.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  return String(start.getFullYear());
+}
+function periodLabelShort(start, unit){
+  if(unit==='months') return start.toLocaleDateString(undefined,{month:'short'});
+  if(unit==='years') return String(start.getFullYear());
+  return start.getDate()+'/'+(start.getMonth()+1);
+}
+// Bucketed points history for the Weeks tab. `unit` in days/weeks/months/years, `count` = how many.
+function pastPeriods(unit, count){
+  unit = ['days','weeks','months','years'].indexOf(unit)>=0 ? unit : 'weeks';
+  const n = Math.max(2, Math.min(+count||10, 60));
+  const now = new Date(); now.setHours(0,0,0,0);
+  const thisStart = startOfUnit(now, unit);
+  const out = [];
+  for(let i=n-1;i>=0;i--){
+    const start = addUnit(thisStart, -i, unit);
+    const end = addUnit(start, 1, unit);
+    const s = ymd(start), e = ymd(end);
+    const food = sumPoints(state.entries.filter(x => x.date>=s && x.date<e));
+    const ex   = sumPoints(state.exercise.filter(x => x.date>=s && x.date<e));
+    const daysInBucket = Math.round((+e - +s)/864e5) + 1;
+    let target = (state.target.daily||0) * daysInBucket;
+    if(unit==='weeks') target += (state.target.cushion||0);
+    target += ex;
+    out.push({start, end, s, e, used:food, ex, target, remaining:target-food,
+      isCurrent:i===0, label:periodLabel(start,end,unit), labelShort:periodLabelShort(start,unit)});
+  }
+  return out;
+}
+// How far back the Weight chart/list should reach, by unit + count.
+function trendCutoff(unit, count){
+  const now = new Date(); now.setHours(0,0,0,0);
+  const c = new Date(now);
+  const n = Math.max(1, +count||1);
+  if(unit==='days') c.setDate(c.getDate()-n);
+  else if(unit==='weeks') c.setDate(c.getDate()-7*n);
+  else if(unit==='months') c.setMonth(c.getMonth()-n);
+  else if(unit==='years') c.setFullYear(c.getFullYear()-n);
+  return ymd(c);
+}
+// Keep the two range controls in sync with the stored config (one per tab).
+const TREND_UNITS = ['days','weeks','months','years'];
+function trendCfg(name){
+  const c = state.trend[name] || {};
+  c.unit = TREND_UNITS.indexOf(c.unit)>=0 ? c.unit : (name==='weight' ? 'months' : 'weeks');
+  c.count = Math.max(2, Math.min(+c.count || (name==='weight' ? 12 : 10), 60));
+  state.trend[name] = c;
+  return c;
+}
+function syncWeekTrend(){
+  const c = trendCfg('weeks');
+  setSeg($('wkUnitSeg'), 'unit', c.unit);
+  const v = $('wkCountVal'); if(v) v.textContent = c.count;
+}
+function syncWeightTrend(){
+  const c = trendCfg('weight');
+  setSeg($('wtUnitSeg'), 'unit', c.unit);
+  const v = $('wtCountVal'); if(v) v.textContent = c.count;
+}
+function weekRange(s,e){
+  const sameMonth = s.getMonth()===e.getMonth();
+  const a = s.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  const b = sameMonth ? e.toLocaleDateString(undefined,{day:'numeric'})
+                      : e.toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  return a + ' – ' + b;
+}
+function weeksChart(weeks){
+  const W=320, H=158, padB=20, padT=16, padX=4;
+  const n = weeks.length;
+  if(!n) return '';
+  const slot = (W - padX*2)/n;
+  const bw = Math.min(slot*0.56, 24);
+  const maxVal = Math.max(1, ...weeks.map(w=> Math.max(w.used, w.target)));
+  const chartH = H - padB - padT;
+  const yOf = v => padT + chartH*(1 - Math.min(v/maxVal,1));
+  const bars = weeks.map((w,i)=>{
+    const cx = padX + slot*i + slot/2;
+    const x = cx - bw/2;
+    const col = w.remaining<0 ? 'var(--danger)' : (w.remaining<=w.target*0.2 ? 'var(--warn)' : 'var(--ok)');
+    const uh = yOf(w.used), th = yOf(w.target);
+    const base = padT + chartH;
+    const target = '<line x1="'+(x-3)+'" y1="'+th+'" x2="'+(x+bw+3)+'" y2="'+th+'" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 2" opacity=".45"/>';
+    const bar = '<rect x="'+x+'" y="'+uh+'" width="'+bw+'" height="'+Math.max(base-uh,2)+'" rx="3" style="fill:'+col+'"/>';
+    const val = w.used ? '<text x="'+cx+'" y="'+(uh-3)+'" text-anchor="middle" font-size="9" font-weight="700" style="fill:var(--ink)">'+ptsLabel(w.used)+'</text>' : '';
+    const lbl = '<text x="'+cx+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" style="fill:var(--muted)">'+esc(w.labelShort)+'</text>';
+    return target + bar + val + lbl;
+  }).join('');
+  const axis = '<line x1="0" y1="'+(padT+chartH)+'" x2="'+W+'" y2="'+(padT+chartH)+'" stroke="var(--line)"/>';
+  return '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block" aria-label="Weekly points used vs allowance">'+
+    axis + bars + '</svg>';
+}
+function weekRow(w){
+  const st = statusFor(w.used, w.target);
+  return '<div class="wk-row">'+
+    '<div class="wk-top"><span class="wk-when">'+esc(w.label)+(w.isCurrent?' · current':'')+'</span>'+
+      '<span class="pill status-'+st.cls+'">'+st.label+'</span></div>'+
+    '<div class="wk-stats">'+
+      '<span>Used <b>'+ptsLabel(w.used)+'</b></span>'+
+      '<span>Allowance <b>'+ptsLabel(w.target)+'</b></span>'+
+      '<span>Activity <b>+'+ptsLabel(w.ex)+'</b></span>'+
+      '<span>Remaining <b>'+ptsLabel(w.remaining)+'</b></span>'+
+    '</div></div>';
+}
+function renderWeeks(){
+  const chartEl = $('weekChart');
+  const listEl = $('weekList');
+  if(!chartEl || !listEl) return;
+  syncWeekTrend();
+  const hasData = state.entries.length>0 || state.exercise.length>0;
+  if(!hasData){
+    chartEl.innerHTML = '';
+    listEl.innerHTML = '<div class="empty"><div class="ico">📊</div>No weeks yet.<br>Log food and activity and your history builds here, week by week.</div>';
+    return;
+  }
+  const cfg = state.trend.weeks || {unit:'weeks', count:10};
+  const weeks = pastPeriods(cfg.unit, cfg.count);
+  chartEl.innerHTML = weeksChart(weeks);
+  const legend = '<div class="legend"><span><i style="background:var(--ok)"></i>on track</span>'+
+    '<span><i style="background:var(--warn)"></i>watch</span>'+
+    '<span><i style="background:var(--danger)"></i>over</span>'+
+    '<span><i style="background:var(--ink);opacity:.45"></i>allowance</span></div>';
+  listEl.innerHTML = weeks.slice().reverse().map(weekRow).join('') + legend;
+}
+
+/* =========================================================
+   WEIGHT — check-ins + trend
+   ========================================================= */
+function wtDisplay(w, unit){
+  return unit==='kg' ? round1(w.kg) : round1(w.lb);
+}
+function weightChart(list, unit, goalVal){
+  const vals = list.map(w=> wtDisplay(w, unit));
+  const W=320, H=158, padT=16, padB=22, padL=8, padR=8;
+  const n = list.length;
+  const min = Math.min(...vals), max = Math.max(...vals);
+  const span = (max-min) || 1;
+  const xOf = i => n===1 ? W/2 : padL + (W-padL-padR)*(i/(n-1));
+  const yOf = v => padT + (H-padT-padB)*(1 - (v-min)/span);
+  const pts = list.map((w,i)=> xOf(i)+','+yOf(vals[i])).join(' ');
+  const dots = list.map((w,i)=> '<circle cx="'+xOf(i)+'" cy="'+yOf(vals[i])+'" r="3.2" style="fill:var(--accent)"/>').join('');
+  const area = n>1
+    ? '<polyline points="'+pts+'" fill="none" style="stroke:var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
+    : '';
+  const first = list[0], last = list[list.length-1];
+  const fmt = d => new Date(d+'T00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'});
+  const xlabels = n===1
+    ? '<text x="'+(W/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="9" style="fill:var(--muted)">'+fmt(first.date)+'</text>'
+    : [first, last].map((w,i)=>
+        '<text x="'+(i===0?padL:W-padR)+'" y="'+(H-6)+'" text-anchor="'+(i===0?'start':'end')+'" font-size="9" style="fill:var(--muted)">'+fmt(w.date)+'</text>').join('');
+  const ylabels =
+    '<text x="'+padL+'" y="'+(yOf(max)-4)+'" text-anchor="start" font-size="9" style="fill:var(--muted)">'+round1(max)+'</text>'+
+    '<text x="'+padL+'" y="'+(yOf(min)+11)+'" text-anchor="start" font-size="9" style="fill:var(--muted)">'+round1(min)+'</text>';
+  let goalLine = '';
+  if(goalVal!=null && isFinite(goalVal)){
+    const gv = Math.max(min, Math.min(max, goalVal));
+    const gy = yOf(gv);
+    goalLine = '<line x1="'+padL+'" y1="'+gy+'" x2="'+(W-padR)+'" y2="'+gy+'" style="stroke:var(--warn)" stroke-width="1.5" stroke-dasharray="4 3" opacity=".85"/>'+
+      '<text x="'+(W-padR)+'" y="'+(gy-3)+'" text-anchor="end" font-size="8.5" style="fill:var(--warn);font-weight:700">Goal '+round1(goalVal)+'</text>';
+  }
+  return '<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet" style="width:100%;height:auto;display:block" aria-label="Weight trend">'+
+    area + goalLine + dots + xlabels + ylabels + '</svg>';
+}
+function wtRow(w, prev, unit){
+  const u = unit==='kg' ? 'kg' : 'lb';
+  const val = wtDisplay(w, unit);
+  const t = new Date(w.date+'T00:00').toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'});
+  let delta = '<span class="wt-delta flat">—</span>';
+  if(prev!=null){
+    const d = round1(val - wtDisplay(prev, unit));
+    if(Math.abs(d)<0.05) delta = '<span class="wt-delta flat">±0</span>';
+    else delta = '<span class="wt-delta '+(d<0?'down':'up')+'">'+(d<0?'▼ ':'▲ ')+Math.abs(d)+u+'</span>';
+  }
+  return '<div class="wt-row">'+
+    '<div class="wt-when">'+t+'</div>'+
+    '<div>'+delta+'</div>'+
+    '<div class="wt-val">'+val+'<span style="font-size:10px;color:var(--muted);font-weight:600"> '+u+'</span></div>'+
+    '<button class="ent-del" data-wtdel="'+w.id+'" aria-label="delete">✕</button></div>';
+}
+function addWeightCheckin(){
+  const date = $('wDate').value || todayKey();
+  const raw = +$('wVal').value;
+  if(!raw || raw<=0){ toast('Enter a weight first'); return; }
+  const unit = state.weightUnit;
+  const kg = unit==='kg' ? raw : raw/2.20462;
+  const lb = unit==='lb' ? raw : raw*2.20462;
+  state.weight.push({id:uid(), date, kg:round1(kg), lb:round1(lb)});
+  save();
+  $('wVal').value = '';
+  renderWeight();
+  toast('Check‑in added');
+}
+function deleteWeight(id){
+  state.weight = state.weight.filter(w=>w.id!==id);
+  save(); renderWeight();
+  toast('Check‑in removed');
+}
+function renderWeight(){
+  const chartEl = $('weightChart');
+  const listEl = $('wList');
+  const countEl = $('wCount');
+  if(!chartEl || !listEl) return;
+  const unit = state.weightUnit;
+  [...$('wUnitSeg').querySelectorAll('button')].forEach(b=> b.classList.toggle('on', b.getAttribute('data-unit')===unit));
+  syncWeightTrend();
+  if(!$('wDate').value) $('wDate').value = todayKey();
+  const gEl = $('wGoal'), gDateEl = $('wGoalDate');
+  if(gEl){
+    gEl.value = (state.weightGoal!=null && isFinite(state.weightGoal))
+      ? (state.weightUnit==='kg' ? round1(state.weightGoal) : round1(state.weightGoal*2.20462))
+      : '';
+  }
+  if(gDateEl) gDateEl.value = state.weightGoalDate || '';
+  const asc = state.weight.slice().sort((a,b)=> (a.date||'').localeCompare(b.date||''));
+  if(countEl) countEl.textContent = asc.length + (asc.length===1 ? ' check‑in' : ' check‑ins');
+  const goalVal = state.weightGoal!=null && isFinite(state.weightGoal) ? goalDisplay() : null;
+  // Trend chart follows the chosen range; the full history list below still shows every check‑in.
+  const wcfg = state.trend.weight || {unit:'months', count:12};
+  const cutoff = trendCutoff(wcfg.unit, wcfg.count);
+  const chartList = asc.filter(w => w.date >= cutoff);
+  chartEl.innerHTML = chartList.length
+    ? weightChart(chartList, unit, goalVal)
+    : (asc.length ? '<div class="hint" style="padding:14px 4px">No check‑ins in the selected range. Use the range above to look further back.</div>' : '');
+  const rows = asc.map((w,i)=> wtRow(w, i>0 ? asc[i-1] : null, unit));
+  rows.reverse();
+  listEl.innerHTML = asc.length
+    ? rows.join('')
+    : '<div class="empty"><div class="ico">⚖️</div>No check‑ins yet.<br>Add one above to start your trend.</div>';
+
+  renderGoalProgress();
+  renderBmi();
+  renderIdeal();
+}
+
+/* ----- weight goal + progress ----- */
+let bmiSrc = 'profile';
+function goalDisplay(){
+  const g = state.weightGoal;
+  if(g==null || !isFinite(g)) return null;
+  return round1(state.weightUnit==='kg' ? g : g*2.20462);
+}
+function firstWeightKg(){
+  const asc = state.weight.slice().sort((a,b)=> (a.date||'').localeCompare(b.date||''));
+  return asc.length ? asc[0].kg : null;
+}
+function latestWeightKg(){
+  const asc = state.weight.slice().sort((a,b)=> (a.date||'').localeCompare(b.date||''));
+  return asc.length ? asc[asc.length-1].kg : null;
+}
+function renderGoalProgress(){
+  const el = $('wGoalProgress');
+  if(!el) return;
+  const goal = state.weightGoal;
+  if(goal==null || !isFinite(goal)){ el.innerHTML=''; return; }
+  const u = state.weightUnit;
+  const toDisp = kg => round1(u==='kg' ? kg : kg*2.20462);
+  const cur = latestWeightKg();
+  if(cur==null){
+    el.innerHTML = '<div class="wgoal-meta">Goal <b>'+toDisp(goal)+' '+u+'</b> — add a check‑in above to start tracking progress.</div>';
+    return;
+  }
+  const base = firstWeightKg();
+  const baseUse = base!=null ? base : cur;
+  const denom = goal - baseUse;
+  const pct = Math.abs(denom)<0.05 ? 100 : Math.max(0, Math.min(100, (cur-baseUse)/denom*100));
+  const toGoKg = goal - cur;
+  let html = '<div class="wgoal-bar"><div class="wgoal-fill" style="width:'+pct.toFixed(1)+'%"></div></div>';
+  if(Math.abs(toGoKg)<0.05){
+    html += '<div class="wgoal-done">Goal reached 🎉</div>';
+  } else {
+    const dir = toGoKg>0 ? 'to gain' : 'to lose';
+    html += '<div class="wgoal-meta"><b>'+toDisp(Math.abs(toGoKg))+' '+u+'</b> '+dir+' · from '+toDisp(baseUse)+' to '+toDisp(goal)+'</div>';
+  }
+  if(state.weightGoalDate && Math.abs(toGoKg)>=0.05){
+    const daysLeft = Math.round((new Date(state.weightGoalDate+'T00:00') - new Date(todayKey()+'T00:00'))/864e5);
+    if(daysLeft>0){
+      const perWeek = toDisp(Math.abs(toGoKg*7/daysLeft));
+      html += '<div class="wgoal-meta">Pace: <b>≈ '+perWeek+' '+u+'</b> / week to hit it by '+new Date(state.weightGoalDate+'T00:00').toLocaleDateString(undefined,{month:'short',day:'numeric'})+'</div>';
+    } else {
+      html += '<div class="wgoal-meta">Date passed — <b>'+toDisp(Math.abs(toGoKg))+' '+u+'</b> to go</div>';
+    }
+  }
+  el.innerHTML = html;
+}
+
+/* ----- BMI ----- */
+function profileWeightKg(){
+  const p = state.profile;
+  if(!p || !(+p.weight)) return null;
+  return p.weightUnit==='kg' ? +p.weight : (+p.weight)/2.20462;
+}
+function profileHeightCm(){
+  const p = state.profile;
+  if(!p || !(+p.height)) return null;
+  return p.heightUnit==='cm' ? +p.height : (+p.height)*2.54;
+}
+function bmiCompute(){
+  const wkg = bmiSrc==='last' ? latestWeightKg() : profileWeightKg();
+  const hcm = profileHeightCm();
+  if(!wkg || !hcm) return null;
+  const m = hcm/100;
+  const b = wkg/(m*m);
+  return isFinite(b) ? b : null;
+}
+function bmiCategory(b){
+  if(b<18.5) return {label:'Underweight', cls:'warn'};
+  if(b<25)   return {label:'Normal',      cls:'ok'};
+  if(b<30)   return {label:'Overweight',  cls:'warn'};
+  return {label:'Obese', cls:'danger'};
+}
+function renderBmi(){
+  const el = $('bmiOut');
+  if(!el) return;
+  setSeg($('bmiSrc'), 'src', bmiSrc);
+  const b = bmiCompute();
+  if(b==null){
+    el.innerHTML = '<div class="empty" style="padding:8px 0">No weight / height to compute BMI.</div>';
+    return;
+  }
+  const cat = bmiCategory(b);
+  const pos = Math.max(0, Math.min(100, (b-15)/25*100));
+  const srcLabel = bmiSrc==='last'
+    ? (latestWeightKg()!=null ? 'Last check‑in' : 'No check‑ins yet')
+    : 'Your profile';
+  el.innerHTML =
+    '<div style="font-size:12px;color:var(--muted);font-weight:700">'+srcLabel+'</div>'+
+    '<div class="bmi-big">'+round1(b)+'</div>'+
+    '<div class="bmi-pill '+cat.cls+'">'+cat.label+'</div>'+
+    '<div class="bmi-scale"><div class="bmi-marker" style="left:'+pos.toFixed(1)+'%"></div></div>'+
+    '<div class="bmi-scale-lbl"><span>15</span><span>18.5</span><span>25</span><span>30</span><span>40</span></div>';
+}
+
+/* ----- ideal weight (6 formulas) ----- */
+function idealWeights(){
+  const p = state.profile;
+  const isM = p && p.sex==='M';
+  const h = +p.height || 0;
+  const hIn = p.heightUnit==='cm' ? h/2.54 : h;
+  const hCm = p.heightUnit==='cm' ? h : h*2.54;
+  const over = hIn - 60;
+  const men = {
+    Devine: 50.0 + 2.3*over,
+    Robinson: 52 + 1.9*over,
+    Miller: 56.2 + 1.41*over,
+    Hamwi: 48.0 + 2.7*over,
+    Broca: hCm - 100,
+    Lorentz: (hCm-100) - (hCm-150)/4,
+  };
+  const women = {
+    Devine: 45.5 + 2.3*over,
+    Robinson: 49 + 1.7*over,
+    Miller: 53.1 + 1.36*over,
+    Hamwi: 45.5 + 2.2*over,
+    Broca: hCm - 100,
+    Lorentz: (hCm-100) - (hCm-150)/2,
+  };
+  const set = isM ? men : women;
+  return ['Devine','Robinson','Miller','Hamwi','Broca','Lorentz'].map(name=>{
+    const kg = set[name];
+    return { name, kg, lb: kg*2.20462 };
+  });
+}
+function renderIdeal(){
+  const el = $('idealOut');
+  if(!el) return;
+  const p = state.profile;
+  if(!p || !(+p.height)){
+    el.innerHTML = '<div class="empty" style="padding:8px 0">Set your height in the <b>You</b> tab to see ideal weights.</div>';
+    return;
+  }
+  const rows = idealWeights().map(r=>
+    '<div class="iw-row">'+
+      '<div class="iw-name'+(r.name==='Devine'?' iw-best':'')+'">'+r.name+(r.name==='Devine'?' ★':'')+'</div>'+
+      '<div class="iw-val">'+round1(r.kg)+' kg · '+round1(r.lb)+' lb</div>'+
+    '</div>'
+  ).join('');
+  const hdisp = (+p.height) + (p.heightUnit==='cm' ? ' cm' : ' in');
+  el.innerHTML = rows +
+    '<div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.45">'+
+      '★ Devine is the most validated formula. Based on your '+(p.sex==='M'?'male':'female')+
+      ' profile · height '+hdisp+'. Results are general estimates.</div>';
+}
+
+function renderAll(){ renderTop(); renderToday(); renderFoods(); renderYou(); renderWeeks(); renderWeight(); }
+
+/* =========================================================
+   ADD SHEET
+   ========================================================= */
+let sheetMode = 'nutrition';
+let editingId = null;
+
+function openSheet(prefillName, saveCustom, fromDB){
+  editingId = null;
+  $('sheetTitle').textContent = 'Add food';
+  $('btnDeleteEntry').classList.add('hide');
+  const keep = sheetFood;            // openSheetFromFood sets this; resetSheet clears it
+  resetSheet();
+  if(fromDB && keep){
+    sheetFood = keep;               // restore so the grams rescale can use it
+    $('addName').value = prefillName || keep.name;
+    setMode('nutrition');
+    applySheetFoodGrams();
+  }else{
+    if(prefillName) prefillFromName(prefillName);
+  }
+  $('addSaveCustom').checked = !!saveCustom;
+  $('addDate').value = selKey();
+  openEl($('scrim')); openEl($('sheet'));
+  setTimeout(()=> $('addName').focus(), 250);
+}
+function openEdit(id){
+  const e = state.entries.find(x=>x.id===id); if(!e) return;
+  editingId = id;
+  $('sheetTitle').textContent = 'Edit entry';
+  $('btnDeleteEntry').classList.remove('hide');
+  resetSheet();
+  $('addName').value = e.name;
+  $('addMeal').value = e.meal || 'Snack';
+  $('addDate').value = e.date || todayKey();
+  // choose mode: prefer nutrition if we can; else known
+  sheetMode = 'known';
+  setMode('known');
+  $('addKnownPts').value = e.points;
+  updateAddPreview();
+  openEl($('scrim')); openEl($('sheet'));
+}
+function closeSheet(){ closeEl($('scrim')); closeEl($('sheet')); editingId=null; }
+function openEl(el){ el.classList.add('open'); }
+function closeEl(el){ el.classList.remove('open'); }
+
+/* =========================================================
+   ACTIVITY SHEET — exercise / activity points
+   ========================================================= */
+let exEditingId = null;
+function openActivitySheet(){
+  exEditingId = null;
+  $('xTitle').textContent = 'Log activity';
+  $('xDelete').classList.add('hide');
+  $('xName').value = '';
+  $('xDate').value = selKey();
+  $('xMin').value = '';
+  setExIntensity('moderate');
+  updateExPreview();
+  openEl($('scrim')); openEl($('xSheet'));
+  setTimeout(()=> $('xName').focus(), 250);
+}
+function openEditActivity(id){
+  const e = state.exercise.find(x=>x.id===id); if(!e) return;
+  exEditingId = id;
+  $('xTitle').textContent = 'Edit activity';
+  $('xDelete').classList.remove('hide');
+  $('xName').value = e.activity || '';
+  $('xDate').value = e.date || todayKey();
+  $('xMin').value = e.minutes || '';
+  setExIntensity(e.intensity || 'moderate');
+  updateExPreview();
+  openEl($('scrim')); openEl($('xSheet'));
+}
+function closeActivitySheet(){ closeEl($('scrim')); closeEl($('xSheet')); exEditingId=null; }
+function setExIntensity(v){
+  [...$('xIntSeg').querySelectorAll('button')].forEach(b=> b.classList.toggle('on', b.getAttribute('data-int')===v));
+}
+function currentExIntensity(){
+  const on = $('xIntSeg').querySelector('button.on');
+  return on ? on.getAttribute('data-int') : 'moderate';
+}
+function updateExPreview(){
+  $('xPreview').textContent = ptsLabel(exercisePoints($('xMin').value, currentExIntensity())) + ' pts';
+}
+function saveActivity(){
+  const edited = !!exEditingId;
+  const activity = ($('xName').value||'').trim() || 'Activity';
+  const date = $('xDate').value || todayKey();
+  const minutes = Math.max(0, +$('xMin').value || 0);
+  const intensity = currentExIntensity();
+  const points = exercisePoints(minutes, intensity);
+  let row;
+  if(edited){
+    row = {id:exEditingId, date, activity, minutes, intensity, points};
+    const i = state.exercise.findIndex(e=>e.id===exEditingId);
+    if(i>=0) state.exercise[i] = row;
+  }else{
+    row = {id:uid(), date, activity, minutes, intensity, points};
+    state.exercise.push(row);
+  }
+  save(); closeActivitySheet();
+  renderToday(); renderWeeks();
+  toast((edited?'Updated ':'Logged ') + activity + ' · +' + ptsLabel(points) + ' pts');
+}
+function deleteActivity(id){
+  state.exercise = state.exercise.filter(e=>e.id!==id);
+  save(); closeActivitySheet();
+  renderToday(); renderWeeks();
+  toast('Activity removed');
+}
+
+function resetSheet(){
+  setMode('nutrition');
+  sheetFood = null;
+  $('addName').value=''; $('addServings').value='1';
+  $('addCal').value=''; $('addSat').value=''; $('addSug').value=''; $('addProt').value='';
+  $('addGrams').value='';
+  setUnit($('addUnitSeg'),'g');
+  $('addGramsWrap').style.display = 'none';
+  $('addServingsWrap').style.display = '';
+  $('addFoodMeta').textContent = '';
+  $('addKnownPts').value='0';
+  updateAddPreview();
+  renderQuickChips();
+}
+function setMode(m){
+  sheetMode = m;
+  setModeSeg(m);
+  $('blockNutrition').classList.toggle('hide', m!=='nutrition');
+  $('blockKnown').classList.toggle('hide', m!=='known');
+}
+function setModeSeg(m){
+  [...$('modeSeg').querySelectorAll('button')].forEach(b=> b.classList.toggle('on', b.getAttribute('data-mode')===m));
+}
+function prefillFromName(name){
+  $('addName').value = name;
+  const f = findFood(name);
+  if(f && f.cal!=null){
+    setMode('nutrition');
+    $('addServings').value = 1;
+    $('addCal').value = f.cal; $('addSat').value = f.sat; $('addSug').value = f.sug; $('addProt').value = f.prot;
+  }else{
+    setMode('known');
+    $('addKnownPts').value = (f && f.points!=null) ? f.points : 0;
+  }
+  // curated / known foods use servings, not the USDA grams control
+  sheetFood = null;
+  $('addGramsWrap').style.display = 'none';
+  $('addServingsWrap').style.display = '';
+  $('addFoodMeta').textContent = '';
+  updateAddPreview();
+}
+// Open the sheet pre-filled from a USDA database row, with a grams amount control.
+function applySheetFoodGrams(){
+  if(!sheetFood) return;
+  const u = currentUnit();
+  const a = +$('addGrams').value;
+  // Blank/invalid input falls back to the food's default serving (in grams); the
+  // field is re-expressed in the current unit so what's shown always matches.
+  let g = (a>0) ? unitToGrams(a, u, sheetFood.name) : sheetFood.grams;
+  $('addGrams').value = (a>0) ? a : gramsToUnit(g, u, sheetFood.name);
+  const f = g/100, p = sheetFood.per100;
+  $('addCal').value  = round1(p.cal*f);
+  $('addSat').value  = round1(p.sat*f);
+  $('addSug').value  = round1(p.sug*f);
+  $('addProt').value = round1(p.prot*f);
+  // Show both the amount control and the Servings field here so the Foods-menu
+  // add path matches the "+" FAB: points = amount macros x servings.
+  $('addGramsWrap').style.display = 'block';
+  $('addServingsWrap').style.display = '';
+  let meta = 'Source: USDA · ' + esc(sheetFood.group || '—') + ' · <b>' + round1(g) + ' g</b>';
+  if(unitIsVolume(u)) meta += ' · by ' + unitLabel(u);
+  $('addFoodMeta').innerHTML = meta;
+  updateAddPreview();
+}
+// Switch the amount unit, keeping the same real grams: re-express the amount, then rescale.
+function onAddUnitChange(u){
+  const oldU = currentUnit();
+  if(oldU===u) return;
+  setUnit($('addUnitSeg'), u);
+  if(!sheetFood){ applySheetFoodGrams(); return; }
+  const a = +$('addGrams').value;
+  const g = (a>0) ? unitToGrams(a, oldU, sheetFood.name) : sheetFood.grams;
+  $('addGrams').value = gramsToUnit(g, u, sheetFood.name);
+  applySheetFoodGrams();
+}
+function openSheetFromFood(idx){
+  const row = FOODS[idx];
+  if(!row) return;
+  sheetFood = { per100: foodPer100(row), grams: foodDefaultG(row),
+    group: (row[2] && String(row[2])!=='NULL') ? String(row[2]) : '', name: row[1] };
+  openSheet(row[1], false, true);
+}
+function currentEntry(){
+  let points, cal, sat, sug, prot;
+  if(sheetMode==='known'){
+    points = Math.max(0, Math.round((+$('addKnownPts').value||0)*2)/2);
+    cal=sat=sug=prot=null;
+  }else{
+    const s = +$('addServings').value||1;
+    cal=(+$('addCal').value||0)*s; sat=(+$('addSat').value||0)*s; sug=(+$('addSug').value||0)*s; prot=(+$('addProt').value||0)*s;
+    points = smartPoints(cal,sat,sug,prot);
+  }
+  return {points, cal, sat, sug, prot};
+}
+function updateAddPreview(){
+  const {points, cal, sat, sug, prot} = currentEntry();
+  $('addPreview').textContent = ptsLabel(points) + ' pts';
+  const show = sheetMode==='nutrition';
+  $('pvCal').textContent = show ? Math.round(cal||0) : '—';
+  $('pvSat').textContent = show ? (sat||0) : '—';
+  $('pvSug').textContent = show ? (sug||0) : '—';
+  $('pvProt').textContent = show ? (prot||0) : '—';
+}
+function renderQuickChips(){
+  const chips = [];
+  state.recent.slice(0,5).forEach(n=> chips.push('<button class="chip" data-quick="'+esc(n)+'">↺ '+esc(n)+'</button>'));
+  state.favorites.slice(0,8).forEach(n=> chips.push('<button class="chip" data-quick="'+esc(n)+'">★ '+esc(n)+'</button>'));
+  $('quickChips').innerHTML = chips.join('') || '<span class="hint">Star foods in the Foods tab for quick add.</span>';
+}
+function saveEntry(){
+  const name = ($('addName').value||'').trim() || 'Untitled';
+  const meal = $('addMeal').value;
+  const date = $('addDate').value || todayKey();
+  const {points, cal, sat, sug, prot} = currentEntry();
+  let entry;
+  if(editingId){
+    entry = {id:editingId, name, meal, date, points};
+    const i = state.entries.findIndex(e=>e.id===editingId);
+    if(i>=0) state.entries[i] = entry;
+  }else{
+    entry = {id:uid(), name, meal, date, time:new Date().toISOString(), points};
+    state.entries.push(entry);
+    state.recent = [name, ...state.recent.filter(n=>n.toLowerCase()!==name.toLowerCase())].slice(0,8);
+  }
+  if($('addSaveCustom').checked){
+    // state.custom stores *per-serving* macros. The sheet's macro inputs already hold one
+    // serving (the servings multiplier is applied later, at log time), so read them directly —
+    // this stops the old compounding bug where the *served* values were stored and then
+    // multiplied by servings again every time the food was re-added.
+    const cf = {name, points, zero:points===0};
+    if(cal!=null){
+      cf.cal  = round1(+$('addCal').value||0);
+      cf.sat  = round1(+$('addSat').value||0);
+      cf.sug  = round1(+$('addSug').value||0);
+      cf.prot = round1(+$('addProt').value||0);
+      cf.points = smartPoints(cf.cal, cf.sat, cf.sug, cf.prot);   // per-serving points, not servedPoints/s
+      cf.zero = cf.points===0;
+    }
+    state.custom = state.custom.filter(f=>f.name.toLowerCase()!==name.toLowerCase());
+    state.custom.push(cf);
+    if(!isFav(name)) state.favorites.push(name);
+  }
+  save(); closeSheet(); renderAll();
+  toast((editingId?'Updated ':'Added ') + name + ' · ' + ptsLabel(points) + ' pts');
+}
+function deleteEntry(id){
+  state.entries = state.entries.filter(e=>e.id!==id);
+  save(); renderAll();
+}
+
+/* ---------- foods helpers ---------- */
+let currentFilter = 'all';
+let selDayKey = null;   // null = today; a 'YYYY-MM-DD' string when browsing other days on the Today tab
+function addZero(name){
+  const e = {id:uid(), name, meal:'Snack', date:todayKey(), time:new Date().toISOString(), points:0};
+  state.entries.push(e);
+  state.recent = [name, ...state.recent.filter(n=>n.toLowerCase()!==name.toLowerCase())].slice(0,8);
+  save(); renderAll();
+  toast('Added ' + name + ' · 0 pts');
+}
+function toggleFav(name){
+  const key = name.toLowerCase();
+  if(isFav(name)) state.favorites = state.favorites.filter(n=>n.toLowerCase()!==key);
+  else state.favorites.push(name);
+  save(); renderFoods();
+}
+
+/* ---------- recipes: build a dish from ingredients by weight/volume ---------- */
+let recipeDraft = [];       // transient: the ingredient rows currently being edited
+let rEditingId = null;      // null = creating a new recipe, else the id being edited
+
+function blankIng(){ return {name:'', amount:1, unit:'g', points:null, linked:false, per100:null}; }
+
+// Resolve a typed ingredient name to a points source: a curated zero food, a saved
+// custom food, or a USDA database row. Returns a matcher object, or null when nothing
+// matches (in which case the user types the points by hand).
+function matchRecipeFood(name){
+  const nm = (name||'').trim();
+  if(!nm) return null;
+  const low = nm.toLowerCase();
+  // 1) curated "zero" foods
+  if(ZERO_NAMES.has(low)) return {zero:true, perServing:0, name:nm};
+  // 2) saved custom foods — per-serving macros (recompute), or a fixed points value
+  for(const f of state.custom){
+    if(f && f.name && f.name.toLowerCase()===low){
+      if(f.cal!=null) return {kind:'serving', perServing: f.points!=null? f.points : smartPoints(f.cal,f.sat,f.sug,f.prot), name:f.name};
+      return {kind:'points', perServing: f.points!=null? f.points : 0, name:f.name};
+    }
+  }
+  // 3) USDA database — exact name first, else the shortest "starts with" match
+  const k = low;
+  if(k.length>=3 && FOOD_LOW.length){
+    let exact=null, best=null, bestLen=Infinity;
+    for(let i=0;i<FOOD_LOW.length;i++){
+      const l = FOOD_LOW[i];
+      if(!l) continue;
+      if(l===k){ exact = FOODS[i]; break; }
+      if(l.startsWith(k) && l.length<bestLen){ best = FOODS[i]; bestLen = l.length; }
+    }
+    const row = exact || best;
+    if(row) return {kind:'per100', per100: foodPer100(row), name: row[1]};
+  }
+  return null;
+}
+
+// Points for one ingredient row, given the matcher it resolved to.
+function recipeIngredientPoints(row, m){
+  if(!m) return 0;
+  const amt = +row.amount || 0;
+  if(m.zero) return 0;
+  if(m.kind==='per100') return round1(foodPointsForGrams(m.per100, unitToGrams(amt, row.unit, row.name)));
+  // serving / points: the amount is a count of servings, so just multiply
+  return round1((m.perServing||0)*amt);
+}
+
+// Re-resolve a single ingredient and update its points cell in place, so the user's
+// focus and any hand-typed value are never clobbered by a full re-render.
+function recomputeRecipeIngredient(i){
+  const row = recipeDraft[i];
+  if(!row) return;
+  const m = matchRecipeFood(row.name);
+  if(m){
+    row.points = recipeIngredientPoints(row, m);
+    row.linked = true;
+    row.per100 = m.per100 || null;
+    const cell = document.querySelector('.recipe-ing[data-i="'+i+'"] .ri-pts');
+    if(cell) cell.value = row.points;
+    const badge = document.querySelector('.recipe-ing[data-i="'+i+'"] .ri-badge');
+    if(badge){ badge.textContent = m.kind==='per100' ? 'USDA' : 'auto'; badge.classList.add('ok'); }
+  }
+  recomputeRecipe();
+}
+
+// Total + per-serving for the draft, shown in the preview.
+function recomputeRecipe(){
+  let total = 0;
+  for(const row of recipeDraft) total += (+row.points||0);
+  total = round1(total);
+  const servings = +$('rServings').value || 1;
+  const per = servings>0 ? round1(total/servings) : 0;
+  $('rTotal').textContent = ptsLabel(total) + ' pts';
+  $('rPer').textContent = ptsLabel(per) + ' pts';
+}
+
+function openRecipeSheet(){
+  rEditingId = null;
+  recipeDraft = [blankIng()];
+  $('rTitle').textContent = 'New recipe';
+  $('rName').value = '';
+  $('rServings').value = 1;
+  $('rLog').checked = false;
+  $('rDelete').classList.add('hide');
+  renderRecipeRows();
+  openEl($('scrim')); openEl($('recipeSheet'));
+}
+
+function openEditRecipe(id){
+  const r = state.recipes.find(x=>x.id===id);
+  if(!r) return;
+  rEditingId = id;
+  recipeDraft = (r.ingredients||[]).map(g=>({...g}));
+  if(!recipeDraft.length) recipeDraft = [blankIng()];
+  $('rTitle').textContent = 'Edit recipe';
+  $('rName').value = r.name||'';
+  $('rServings').value = (r.servings!=null) ? r.servings : 1;
+  $('rLog').checked = false;
+  $('rDelete').classList.remove('hide');
+  renderRecipeRows();
+  openEl($('scrim')); openEl($('recipeSheet'));
+}
+
+function recipeIngRowHTML(row, i){
+  const opts = ['g','oz','tbsp','tsp','cup'].map(u=>
+    '<option value="'+u+'"'+(row.unit===u?' selected':'')+'>'+unitLabel(u)+'</option>').join('');
+  const pts = (row.points!=null) ? row.points : '';
+  const badge = row.linked
+    ? '<span class="ri-badge ok">'+(row.per100?'USDA':'auto')+'</span>'
+    : '<span class="ri-badge">manual</span>';
+  return '<div class="recipe-ing" data-i="'+i+'">'+
+    '<div class="ri-top">'+
+      '<input class="ri-name" type="text" placeholder="Ingredient" autocomplete="off" value="'+esc(row.name||'')+'">'+
+      '<button type="button" class="ri-del" title="Remove">✕</button>'+
+    '</div>'+
+    '<div class="ri-row">'+
+      '<input class="ri-amt" type="number" inputmode="decimal" min="0" step="0.5" value="'+row.amount+'">'+
+      '<select class="ri-unit">'+opts+'</select>'+
+      '<input class="ri-pts" type="number" inputmode="decimal" min="0" step="0.5" placeholder="pts" value="'+pts+'">'+
+      badge+
+    '</div>'+
+  '</div>';
+}
+
+function renderRecipeRows(){
+  $('rIngredients').innerHTML = recipeDraft.map(recipeIngRowHTML).join('');
+  recomputeRecipe();
+}
+
+function saveRecipe(){
+  const name = ($('rName').value||'').trim();
+  if(!name){ toast('Give the recipe a name'); return; }
+  const servings = +$('rServings').value || 1;
+  // keep only named ingredients and a clean schema
+  const ings = recipeDraft
+    .filter(r=> (r.name||'').trim())
+    .map(r=>({
+      name:(r.name||'').trim(),
+      amount: +r.amount||0,
+      unit: r.unit||'g',
+      points: (r.points!=null)? round1(+r.points) : null,
+      linked: !!r.linked,
+      per100: r.per100 || null
+    }));
+  let total = 0;
+  for(const r of ings) total += (+r.points||0);
+  total = round1(total);
+  const perServing = servings>0 ? round1(total/servings) : 0;
+  const prevRec = rEditingId ? state.recipes.find(x=>x.id===rEditingId) : null;
+  const rec = { id: rEditingId || uid(), name, servings, ingredients: ings, total, perServing, fav: prevRec? !!prevRec.fav : false };
+  if(rEditingId){
+    const i = state.recipes.findIndex(x=>x.id===rEditingId);
+    if(i>=0) state.recipes[i] = rec;
+  }else{
+    state.recipes.push(rec);
+  }
+  if($('rLog').checked){
+    state.entries.push({id:uid(), name:rec.name, meal:'Snack', date:selKey(), points:perServing, time:new Date().toISOString()});
+    state.recent = [rec.name, ...state.recent.filter(n=>n.toLowerCase()!==rec.name.toLowerCase())].slice(0,8);
+  }
+  save();
+  closeRecipeSheet();
+  renderAll();
+  toast($('rLog').checked
+    ? ('Logged ' + rec.name + ' · ' + ptsLabel(perServing) + ' pts')
+    : ('Saved recipe: ' + name + ' · ' + ptsLabel(perServing) + ' pts / serving'));
+}
+
+function deleteRecipe(){
+  if(!rEditingId) return;
+  state.recipes = state.recipes.filter(x=>x.id!==rEditingId);
+  save();
+  closeRecipeSheet();
+  renderAll();
+  toast('Deleted recipe');
+}
+
+// Log one serving of an existing recipe straight from the Foods list.
+function logRecipeSaved(id){
+  const r = state.recipes.find(x=>x.id===id);
+  if(!r) return;
+  const pts = r.perServing!=null? r.perServing : 0;
+  state.entries.push({id:uid(), name:r.name, meal:'Snack', date:selKey(), points:pts, time:new Date().toISOString()});
+  state.recent = [r.name, ...state.recent.filter(n=>n.toLowerCase()!==r.name.toLowerCase())].slice(0,8);
+  save();
+  renderAll();
+  toast('Logged ' + r.name + ' · ' + ptsLabel(pts) + ' pts');
+}
+
+// Star a recipe so it can be found fast; the flag is kept on the recipe itself.
+function toggleRecipeFav(id){
+  const r = state.recipes.find(x=>x.id===id);
+  if(!r) return;
+  r.fav = !r.fav;
+  save();
+  renderFoods();
+  toast((r.fav?'Favorited ':'Unfavorited ') + r.name);
+}
+
+function closeRecipeSheet(){ closeEl($('scrim')); closeEl($('recipeSheet')); rEditingId=null; }
+
+/* ---------- barcode scanner (ZXing: EAN/UPC/QR/Code128) ----------
+   Detection uses @zxing/browser's BrowserMultiFormatReader, which is far more
+   reliable than the 2017-era Quagga build (its one-shot ImageStream never emits
+   a result, so the camera "captured a frame but did nothing"). We keep the
+   existing getUserMedia feed and just decode frames with ZXing:
+     • auto-scan  → a polling loop: grab a frame, decodeFromImageElement(), first hit wins (cancelled by token on a manual tap)
+     • "Scan frame" → grab one frame, decodeFromImageElement() once
+   A monotonically-increasing token guarantees a manual tap cancels any in-flight
+   auto-scan (and vice-versa), so taps never deadlock the reader.            */
+let scanCtx = null;       // 'food' | 'recipe'
+let lastScanResult = null;
+let scanStream = null;
+let scanReader = null;        // current BrowserMultiFormatReader
+let scanDecoding = false;     // a continuous scan loop is running
+let scanToken = 0;            // bump to cancel stale async decodes
+let scanCanvas = null, scanCtx2d = null;
+let scanAutoTimer = null;     // polling handle for the auto-scan loop
+
+function openScanner(context){
+  scanCtx = context || 'food';
+  lastScanResult = null;
+  // Reset previous scan state
+  $('scanCode').value='';
+  $('scanThumbWrap').style.display='none';
+  $('scanCaptureStatus').textContent='';
+  // show the HTTPS warning for file:// users
+  $('scanHttpsWarn').style.display = (location.protocol==='file:')?'block':'none';
+  openEl($('scanScrim'));
+  openEl($('scanSheet'));
+  startCamera();
+}
+
+function closeScanner(){
+  stopCamera();
+  // Ensure the UI closes even if a reader is mid-decode — fire on the next frame
+  requestAnimationFrame(()=>{
+    closeEl($('scanScrim'));
+    closeEl($('scanSheet'));
+  });
+  scanCtx=null;
+  lastScanResult=null;
+}
+
+function setScanStatus(msg){
+  const s = $('scanCaptureStatus'); if(s) s.textContent = msg||'';
+  const h = $('scanHint'); if(h) h.textContent = msg||'Point camera at a barcode';
+}
+
+function newReader(){
+  const B = window.ZXingBrowser;
+  if(!B || !B.BrowserMultiFormatReader) return null;
+  try{ return new B.BrowserMultiFormatReader(); }catch(e){ return null; }
+}
+
+// Halts a running reader by every known flag/stop method.
+function stopReader(reader){
+  if(!reader) return;
+  try{ reader.stopContinuousDecode && reader.stopContinuousDecode(); }catch(e){}
+  try{ reader.stopAsyncDecode && reader.stopAsyncDecode(); }catch(e){}
+  try{ reader.stop && reader.stop(); }catch(e){}
+}
+
+function startCamera(){
+  stopCamera();
+  const video = $('scanVideo');
+  $('scanCameraWrap').style.display='block';
+  $('scanThumbWrap').style.display='none';
+  setScanStatus('');
+  $('scanHint').textContent='Starting camera…';
+
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    $('scanHint').textContent='Camera not supported on this device';
+    $('scanCameraWrap').style.display='none';
+    return;
+  }
+
+  navigator.mediaDevices.getUserMedia({
+    video: { facingMode: { ideal: 'environment' } },
+    audio: false
+  }).then(stream => {
+    scanStream = stream;
+    video.srcObject = stream;
+    video.setAttribute('playsinline','true');
+    video.setAttribute('muted','true');
+    video.play().catch(()=>{});
+    $('scanHint').textContent='Point camera at a barcode';
+    $('scanCaptureStatus').textContent='Hold steady — it scans automatically, or tap “Scan frame”.';
+    startAutoScan(video);
+  }).catch(err => {
+    const msg = err && err.name==='NotAllowedError'
+      ? 'Camera permission denied — enter a barcode in Search below'
+      : 'Camera unavailable — enter a barcode in Search below';
+    $('scanHint').textContent = msg;
+    $('scanCameraWrap').style.display='none';
+  });
+}
+
+// Continuous live decode via a POLLING loop. The first code found wins; any manual
+// "Scan frame" tap (which bumps scanToken) cancels this loop so the two paths never
+// fight. We deliberately do NOT use decodeFromVideoElement(): it leans on
+// requestVideoFrameCallback, which iOS Safari doesn't run reliably, so its callback
+// never fires — the "camera is on but it won't scan" symptom. Instead we grab a frame
+// to a canvas every ~350 ms and decode it with the exact same path "Scan frame" uses
+// (frameToDecodableImage + decodeFromImageElement), which is known to work on iOS.
+function startAutoScan(video){
+  stopReader(scanReader);
+  scanReader = null;
+  scanDecoding = true;
+  if(scanAutoTimer){ clearTimeout(scanAutoTimer); scanAutoTimer = null; }
+  const reader = newReader();
+  if(!reader){
+    scanDecoding = false;
+    setScanStatus('Detector unavailable — tap “Scan frame” or type the code below');
+    return;
+  }
+  scanReader = reader;
+  const token = ++scanToken;
+  const schedule = function(){ scanAutoTimer = setTimeout(tick, 350); };
+  const tick = function(){
+    if(token !== scanToken || !scanDecoding) return;    // a manual scan took over
+    const canvas = captureFrame(video);
+    if(!canvas){ schedule(); return; }                   // camera still warming up
+    frameToDecodableImage(canvas).then(function(img){
+      if(token !== scanToken || !scanDecoding) return;   // superseded
+      if(!img){ schedule(); return; }                    // bad frame, keep scanning
+      const r = scanReader || newReader();
+      if(!r){ schedule(); return; }
+      r.decodeFromImageElement(img).then(function(result){
+        if(token !== scanToken || !scanDecoding) return;
+        const code = result && result.getText ? result.getText() : '';
+        if(code){
+          scanDecoding = false;
+          ++scanToken;            // void any further auto hits
+          stopReader(scanReader);
+          scanReader = null;
+          stopCamera();
+          lookupBarcode(code);
+          return;
+        }
+        schedule();               // no code this frame — try again
+      }).catch(function(){ schedule(); });
+    }).catch(function(){ schedule(); });
+  };
+  tick();
+}
+
+// Hand a fully-decoded image to the detector. iOS Safari decodes <img>
+// asynchronously, so a freshly created image can still report naturalWidth === 0
+// when a decode runs, handing ZXing a blank image that returns nothing. We load the
+// captured frame into a real <img> and wait for img.decode() (with a poll/timeout
+// fallback for browsers without it) before calling decodeFromImageElement.
+function frameToDecodableImage(canvas){
+  return new Promise(function(resolve){
+    let settled = false;
+    const done = function(v){ if(!settled){ settled = true; resolve(v); } };
+    if(!canvas || !canvas.width || !canvas.height){ done(null); return; }
+    let src;
+    try{ src = canvas.toDataURL('image/jpeg', 0.9); }
+    catch(e){ done(null); return; }
+    const img = document.createElement('img');
+    img.decoding = 'async';
+    img.onload = function(){
+      const ok = function(){ done(img); };
+      if(typeof img.decode === 'function'){
+        img.decode().then(ok, function(){ done(null); });
+      }else{
+        ok();
+      }
+    };
+    img.onerror = function(){ done(null); };
+    img.src = src;
+    if(img.complete && img.naturalWidth){ done(img); }
+  });
+}
+
+// Grab the current video frame onto a reusable canvas.
+function captureFrame(video){
+  if(!video || !video.videoWidth) return null;
+  if(!scanCanvas){ scanCanvas = document.createElement('canvas'); scanCtx2d = scanCanvas.getContext('2d'); }
+  scanCanvas.width = video.videoWidth;
+  scanCanvas.height = video.videoHeight;
+  try{ scanCtx2d.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height); }
+  catch(e){ return null; }
+  return scanCanvas;
+}
+
+// ONE manual decode of the current frame. Always runs (even mid auto-scan): it
+// bumps the token so the auto loop stands down, decodes the captured frame once,
+// and shows a thumbnail so the user sees exactly what was read.
+function scanFrame(){
+  if(!window.ZXingBrowser){ setScanStatus('Detector not loaded — type the code below'); return; }
+  const video = $('scanVideo');
+  const canvas = captureFrame(video);
+  if(!canvas){ setScanStatus('Camera still starting — tap “Try again” if it stays black'); return; }
+
+  // Take over: cancel the live auto-scan and void any in-flight decode.
+  scanDecoding = false;
+  ++scanToken;
+  stopReader(scanReader);
+  scanReader = null;
+  if(scanAutoTimer){ clearTimeout(scanAutoTimer); scanAutoTimer = null; }
+
+  const token = ++scanToken;
+  setScanStatus('Scanning for a barcode…');
+  // Show the captured frame so the user sees exactly what was read.
+  try{
+    $('scanThumb').src = canvas.toDataURL('image/jpeg', 0.7);
+    $('scanThumbWrap').style.display='block';
+  }catch(e){}
+
+  // Decode through a fully-decoded image (see frameToDecodableImage) — a detached
+  // new Image() left at naturalWidth 0 on iOS, so the detector got a blank frame.
+  frameToDecodableImage(canvas).then(function(img){
+    if(token !== scanToken) return;       // a newer tap cancelled us
+    if(!img){ setScanStatus('Could not read that frame — tap again or type the code below'); return; }
+    const reader = newReader();
+    if(!reader){
+      if(token===scanToken) setScanStatus('Detector not loaded — type the code below');
+      return;
+    }
+    reader.decodeFromImageElement(img)
+      .then(function(result){
+        if(token !== scanToken) return;
+        const code = result && result.getText ? result.getText() : '';
+        if(code){
+          scanDecoding = false;
+          stopCamera();
+          lookupBarcode(code);
+        }else{
+          setScanStatus('No barcode in that frame — hold steady and tap again, or type the code below');
+        }
+      })
+      .catch(function(){
+        if(token !== scanToken) return;
+        setScanStatus('No barcode in that frame — hold steady and tap again, or type the code below');
+      });
+  });
+}
+
+function stopCamera(){
+  // Cancel detection first so a scan can't fire after teardown
+  scanDecoding = false;
+  ++scanToken;
+  stopReader(scanReader);
+  scanReader = null;
+  if(scanAutoTimer){ clearTimeout(scanAutoTimer); scanAutoTimer = null; }
+  // Stop the camera stream
+  if(scanStream){
+    try{ scanStream.getTracks().forEach(t => t.stop()); }catch(e){}
+    scanStream = null;
+  }
+  // Clear the video element
+  try{
+    const video = $('scanVideo');
+    if(video){ video.srcObject = null; try{ video.pause(); }catch(e){} }
+  }catch(e){}
+}
+
+async function lookupBarcode(code){
+  $('scanHint').textContent='Looking up ' + code + '…';
+  // Try Open Food Facts first
+  try{
+    const url = 'https://world.openfoodfacts.org/api/v2/product/' + code + '.json';
+    const res = await fetch(url, {cache:'no-store'});
+    if(res.ok){
+      const data = await res.json();
+      if(data.status===1 && data.product){
+        const p = data.product;
+        // OOF v2 nests nutrients under p.nutriments. Per-100g fields are suffixed
+        // "_100g"; a product's per-serving fields (when it declares a serving) have no
+        // suffix. We surface the product's *published* serving size so the macros and
+        // points reflect one real serving, not a per-100g default.
+        const n = p.nutriments || {};
+        const per100 = {
+          cal:  parseFloat(n['energy-kcal_100g'] || n['energy-kcal']) || 0,
+          sat:  parseFloat(n['saturated-fat_100g'] || n['saturated-fat']) || 0,
+          sug:  parseFloat(n['sugars_100g'] || n['sugars']) || 0,
+          prot: parseFloat(n['proteins_100g'] || n['proteins']) || 0
+        };
+        // Published serving size, if the product declares one
+        const servingSize = (p.serving_size || '').trim();
+        let servingQty = (p.serving_quantity != null) ? parseFloat(p.serving_quantity) : NaN;
+        if(!(servingQty>0)){
+          // Fall back to a gram count parsed from the serving-size string ("80 g").
+          const m = servingSize.match(/([\d]+(?:\.\d+)?)\s*g\b/i);
+          if(m) servingQty = parseFloat(m[1]);
+        }
+        // Per-serving macros: prefer OOF's own per-serving values, else derive them
+        // from per-100g × (serving grams / 100).
+        let perServing = false;
+        let serving = {cal:per100.cal, sat:per100.sat, sug:per100.sug, prot:per100.prot};
+        const eServing = parseFloat(n['energy-kcal']);
+        if(eServing && eServing !== per100.cal){
+          serving = {
+            cal: eServing,
+            sat:  parseFloat(n['saturated-fat']) || 0,
+            sug:  parseFloat(n['sugars']) || 0,
+            prot: parseFloat(n['proteins']) || 0
+          };
+          perServing = true;
+        } else if(servingQty>0 && servingQty !== 100){
+          const f = servingQty/100;
+          serving = {cal:per100.cal*f, sat:per100.sat*f, sug:per100.sug*f, prot:per100.prot*f};
+          perServing = true;
+        }
+        const item = {
+          name: p.product_name || p.product_name_en || 'Product ' + code,
+          cal: serving.cal, sat: serving.sat, sug: serving.sug, prot: serving.prot,
+          per100: per100,
+          perServing: perServing,
+          servingSize: perServing
+            ? (servingSize || (servingQty>0 ? (Math.round(servingQty*10)/10) + ' g' : '1 serving'))
+            : '',
+          servingQty: servingQty>0 ? servingQty : null,
+          barcode: code,
+          source: 'Open Food Facts'
+        };
+        scanResult(item);
+        return;
+      }
+    }
+  }catch(e){
+    // offline or API down — fall through to manual entry
+  }
+  // No match or offline — hand off to the shared food form (food context) or add a
+  // blank ingredient row (recipe context); the user fills in the macros there.
+  noMatchHandoff();
+}
+
+// No match / offline / camera unavailable: leave the scanner and hand the work to the
+// shared form — a blank add-food sheet, or a blank ingredient row in the recipe sheet.
+function noMatchHandoff(){
+  const ctx = scanCtx;          // capture before closeScanner nulls scanCtx
+  closeScanner();
+  if(ctx==='recipe'){
+    addIngredientRow(blankIng());
+    toast('No match found — added a blank ingredient to fill in');
+  }else{
+    openSheet('', false, false);
+    toast('No match found — enter the food in the form');
+  }
+}
+
+function scanResult(item){
+  lastScanResult = item;
+  const ctx = scanCtx;          // capture before closeScanner nulls scanCtx
+  closeScanner();
+  if(ctx==='recipe'){
+    addIngredientRow(servingRow(item.name, item.cal, item.sat, item.sug, item.prot));
+    toast('Added ' + item.name + ' to recipe');
+    return;
+  }
+  // Food context: hand off to the shared add-food form, pre-filled with the scanned
+  // macros + published serving size, ready for the user to adjust / save / log.
+  openSheet('', true, false);
+  setMode('nutrition');
+  $('addName').value = item.name;
+  $('addCal').value = Math.round(item.cal);
+  $('addSat').value = round1(item.sat);
+  $('addSug').value = round1(item.sug);
+  $('addProt').value = round1(item.prot);
+  $('addSaveCustom').checked = true;
+  updateAddPreview();
+}
+
+// A scanned food, as one serving-based ingredient row. The custom-food matcher
+// (matchRecipeFood) resolves a saved food as kind:'serving' and uses row.amount as a
+// serving count, so 'serving' is a stable sentinel that survives recompute.
+function servingRow(name, cal, sat, sug, prot){
+  return {
+    name: (name||'').trim(),
+    amount: 1,
+    unit: 'serving',
+    points: round1(smartPoints(cal, sat, sug, prot)),
+    linked: false,
+    per100: null
+  };
+}
+
+// Centralised "add an ingredient row to the recipe sheet". openRecipeSheet wipes
+// recipeDraft, so open it fresh only when it's closed; otherwise just append and
+// re-render the rows already on screen.
+function addIngredientRow(row){
+  if(!$('recipeSheet').classList.contains('open')){
+    openRecipeSheet();
+  }
+  recipeDraft.push(row);
+  renderRecipeRows();
+}
+
+// A recipe row in the Foods list: per-serving points plus a one-tap log button.
+function recipeRowHTML(r){
+  const nIng = r.ingredients? r.ingredients.length : 0;
+  const s = r.servings!=null? r.servings : 1;
+  const pts = r.perServing!=null? r.perServing : 0;
+  return '<div class="food-row recipe" data-recedit="'+r.id+'">'+
+    '<div class="fn"><span class="fn-name">'+esc(r.name)+'</span>'+
+      '<span class="sub">'+nIng+' ingredient'+(nIng===1?'':'s')+' · '+s+' serving'+(s===1?'':'s')+'</span></div>'+
+    '<span class="fp">'+ptsLabel(pts)+' pts</span>'+
+    '<button class="fav'+(r.fav?' on':'')+'" data-recfav="'+r.id+'" aria-label="favorite recipe" title="Favorite">'+(r.fav?'★':'☆')+'</button>'+
+    '<button type="button" class="recipe-log" data-reclog="'+r.id+'" title="Log one serving">＋</button>'+
+  '</div>';
+}
+
+/* ---------- data: export / import / reset ---------- */
+function exportData(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = DATA_FILE;              // always the one file in this folder: ww-logger.json
+  document.body.appendChild(a); a.click(); a.remove();
+  markSaved();
+  toast('Saved to ' + DATA_FILE);
+}
+function applyImported(s){
+  state = withNewKeys({
+    profile:{...DEFAULT.profile, ...(s.profile||{})},
+    target:{...DEFAULT.target, ...(s.target||{})},
+    weekStartDay: (s.weekStartDay!=null)? s.weekStartDay : DEFAULT.weekStartDay,
+    weightUnit: s.weightUnit || DEFAULT.weightUnit,
+    entries:Array.isArray(s.entries)? s.entries: [],
+    exercise:Array.isArray(s.exercise)? s.exercise: [],
+    weight:Array.isArray(s.weight)? s.weight: [],
+    weightGoal: (typeof s.weightGoal==='number' && isFinite(s.weightGoal))? s.weightGoal : null,
+    weightGoalDate: (typeof s.weightGoalDate==='string' && s.weightGoalDate)? s.weightGoalDate : null,
+    custom:Array.isArray(s.custom)? s.custom: [],
+    favorites:Array.isArray(s.favorites)? s.favorites: [],
+    recent:Array.isArray(s.recent)? s.recent: [],
+    theme: s.theme || 'auto',
+    recipes: s.recipes,
+    backup: s.backup,
+    trend: s.trend,
+  });
+  save(); applyTheme(); renderAll();
+  updateBackupUI(); showBackupBanner();
+}
+function importData(file){
+  const r = new FileReader();
+  r.onload = () => {
+    try{ applyImported(JSON.parse(r.result)); toast('Imported from file'); }
+    catch(e){ toast('Could not read that file'); }
+  };
+  r.readAsText(file);
+}
+// "Load from folder" just opens the file picker; the change handler below reads ww-logger.json.
+function resetAll(){
+  if(!confirm('Erase ALL your data (food log, target, custom foods)? This cannot be undone.')) return;
+  localStorage.removeItem(KEY);
+  localStorage.removeItem(LS_LAST);
+  state = JSON.parse(JSON.stringify(DEFAULT));
+  backupDismissed = false;
+  save(); renderAll(); toast('All data reset');
+  updateBackupUI(); showBackupBanner();
+}
+
+/* ---------- weekly backup reminder ---------- */
+let backupDismissed = false;                 // hidden for this session, but the data is still "due"
+function backupConfig(){
+  return state.backup || {enabled:true, intervalDays:7, lastRun:null};
+}
+function backupDue(){
+  const b = backupConfig();
+  if(!b.enabled || backupDismissed) return false;
+  if(b.lastRun==null) return true;
+  const days = Math.max(1, +b.intervalDays || 7);
+  return (Date.now() - b.lastRun) > days*86400000;
+}
+function updateBackupUI(){
+  const b = backupConfig();
+  const en = $('bkEnabled'); if(en) en.checked = !!b.enabled;
+  const seg = $('bkIntervalSeg');
+  if(seg) setSeg(seg, 'days', String(Math.max(1, +b.intervalDays || 7)));
+  const out = $('bkIntervalOut'); if(out) out.textContent = b.intervalDays===1 ? '1 day' : b.intervalDays + ' days';
+  const last = $('bkLast'); if(last) last.textContent = b.lastRun ? fmtWhen(b.lastRun) : 'never';
+}
+function showBackupBanner(){
+  const el = $('backupBanner');
+  if(el) el.classList.toggle('show', backupDue());
+}
+function finishBackup(name){
+  const b = backupConfig();
+  b.lastRun = Date.now();
+  save();
+  backupDismissed = false;
+  updateBackupUI();
+  showBackupBanner();
+  toast('Backed up to ' + (name || DATA_FILE));
+}
+async function runBackup(){
+  const json = JSON.stringify(state, null, 2);
+  // Chrome / Edge: write straight into a folder the user picks (File System Access API).
+  if(typeof window.showSaveFilePicker === 'function'){
+    try{
+      const handle = await window.showSaveFilePicker({
+        suggestedName: DATA_FILE,
+        types:[{description:'Sticky log', accept:{'application/json':['.json']}}]
+      });
+      const w = await handle.createWritable();
+      await w.write(json);
+      await w.close();
+      finishBackup(handle.name);
+      return;
+    }catch(err){
+      if(err && err.name==='AbortError'){ return; }   // user cancelled the picker — leave the reminder as-is
+    }
+  }
+  // Safari / iPhone / fallback: download the file (same path as "Save to folder").
+  const blob = new Blob([json], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = DATA_FILE;
+  document.body.appendChild(a); a.click(); a.remove();
+  markSaved();
+  finishBackup();
+}
+
+/* ---------- theme ---------- */
+function applyTheme(){
+  document.documentElement.setAttribute('data-theme', state.theme);
+}
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg){
+  const t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=> t.classList.remove('show'), 1900);
+}
+
+/* ---------- navigation ---------- */
+function switchTab(tab){
+  document.querySelectorAll('.view').forEach(v=> v.classList.toggle('active', v.getAttribute('data-view')===tab));
+  document.querySelectorAll('.tab').forEach(t=> t.classList.toggle('active', t.getAttribute('data-tab')===tab));
+  if(tab==='today'){ renderToday(); }
+  if(tab==='foods'){ renderFoods(); }
+  if(tab==='weeks'){ renderWeeks(); }
+  if(tab==='weight'){ renderWeight(); }
+  if(tab==='you'){ renderYou(); }
+  window.scrollTo(0,0);
+}
+
+/* =========================================================
+   WIRING
+   ========================================================= */
+// tabs
+document.querySelectorAll('.tab').forEach(t=> t.addEventListener('click', ()=> switchTab(t.getAttribute('data-tab'))));
+
+// day navigation on the Today tab
+$('dayPrev').addEventListener('click', ()=>{ shiftDay(-1); renderToday(); });
+$('dayNext').addEventListener('click', ()=>{ shiftDay(1); renderToday(); });
+$('dayJumpToday').addEventListener('click', ()=>{ selDayKey = null; renderToday(); });
+
+// FAB + custom
+$('fab').addEventListener('click', ()=> openSheet());
+$('btnAddCustom').addEventListener('click', ()=> openSheet('', true));
+$('btnNewRecipe').addEventListener('click', openRecipeSheet);
+
+// scrim + close — the activity sheet shares #scrim, so close whichever is open
+$('scrim').addEventListener('click', ()=>{ closeSheet(); closeActivitySheet(); closeRecipeSheet(); });
+$('sheetClose').addEventListener('click', closeSheet);
+$('xSheetClose').addEventListener('click', closeActivitySheet);
+$('rSheetClose').addEventListener('click', closeRecipeSheet);
+$('addSave').addEventListener('click', saveEntry);
+$('addSaveRecipe').addEventListener('click', ()=>{
+  // Push the food currently on the add-food sheet into the recipe sheet as one
+  // serving. Read the values first, then closeSheet() — #sheet and #recipeSheet
+  // share #scrim, so the main sheet must be dismissed before the recipe opens.
+  const name = ($('addName').value||'').trim();
+  if(!name){ toast('Enter a food name first'); return; }
+  let row;
+  if(sheetMode==='known'){
+    const pts = Math.max(0, Math.round((+$('addKnownPts').value||0)*2)/2);
+    row = {name, amount:1, unit:'serving', points: round1(pts), linked:false, per100:null};
+  }else{
+    row = servingRow(name, +$('addCal').value||0, +$('addSat').value||0, +$('addSug').value||0, +$('addProt').value||0);
+  }
+  closeSheet();
+  addIngredientRow(row);
+  toast('Added ' + name + ' to recipe');
+});
+$('btnDeleteEntry').addEventListener('click', ()=>{ if(editingId){ deleteEntry(editingId); closeSheet(); } });
+
+// add-sheet live
+$('modeSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) setMode(b.getAttribute('data-mode')); });
+['addCal','addSat','addSug','addProt','addKnownPts'].forEach(id=> $(id).addEventListener('input', updateAddPreview));
+$('addServings').addEventListener('input', updateAddPreview);
+$('addGrams').addEventListener('input', applySheetFoodGrams);
+$('addUnitSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) onAddUnitChange(b.getAttribute('data-u')); });
+$('quickChips').addEventListener('click', e=>{ const b=e.target.closest('[data-quick]'); if(b) prefillFromName(b.getAttribute('data-quick')); });
+
+// recipe sheet live
+$('rAddIng').addEventListener('click', ()=>{ recipeDraft.push(blankIng()); renderRecipeRows(); });
+$('rServings').addEventListener('input', recomputeRecipe);
+$('rSave').addEventListener('click', saveRecipe);
+$('rDelete').addEventListener('click', deleteRecipe);
+// remove an ingredient row
+$('rIngredients').addEventListener('click', e=>{
+  const del = e.target.closest('.ri-del');
+  if(!del) return;
+  const cell = del.closest('.recipe-ing');
+  if(!cell) return;
+  recipeDraft.splice(+cell.getAttribute('data-i'), 1);
+  if(!recipeDraft.length) recipeDraft = [blankIng()];
+  renderRecipeRows();
+});
+// name / amount / unit re-resolve points in place; a typed points value is "manual" (no clobber)
+$('rIngredients').addEventListener('change', e=>{
+  const cell = e.target.closest('.recipe-ing');
+  if(!cell) return;
+  const i = +cell.getAttribute('data-i');
+  const row = recipeDraft[i];
+  if(!row) return;
+  if(e.target.classList.contains('ri-name')){
+    row.name = e.target.value.trim();
+    recomputeRecipeIngredient(i);
+  } else if(e.target.classList.contains('ri-amt')){
+    row.amount = +e.target.value || 0;
+    recomputeRecipeIngredient(i);
+  } else if(e.target.classList.contains('ri-unit')){
+    row.unit = e.target.value;
+    recomputeRecipeIngredient(i);
+    renderRecipeRows();
+  } else if(e.target.classList.contains('ri-pts')){
+    row.points = (e.target.value==='') ? null : round1(+e.target.value);
+    row.linked = false;
+    row.per100 = null;
+    const badge = cell.querySelector('.ri-badge');
+    if(badge){ badge.textContent = 'manual'; badge.classList.remove('ok'); }
+    recomputeRecipe();
+  }
+});
+
+// scanner
+$('scanFromSheet').addEventListener('click', ()=> openScanner('food'));
+$('scanFromRecipe').addEventListener('click', ()=> openScanner('recipe'));
+$('scanClose').addEventListener('click', closeScanner);
+$('scanScrim').addEventListener('click', closeScanner);
+$('scanSearch').addEventListener('click', ()=>{
+  const code = $('scanCode').value.trim();
+  if(!code){ toast('Enter a barcode first'); return; }
+  lookupBarcode(code);
+});
+$('scanCameraToggle').addEventListener('click', startCamera);
+$('scanCapture').addEventListener('click', scanFrame);
+$('scanCode').addEventListener('keydown', e=>{ if(e.key==='Enter') lookupBarcode($('scanCode').value.trim()); });
+
+// foods list interactions (delegation)
+$('foodsList').addEventListener('click', e=>{
+  const fav = e.target.closest('[data-fav]');
+  if(fav){ e.stopPropagation(); toggleFav(fav.getAttribute('data-fav')); return; }
+  const db = e.target.closest('[data-db]');
+  if(db){ openSheetFromFood(+db.getAttribute('data-db')); return; }
+  const reclog = e.target.closest('[data-reclog]');
+  if(reclog){ e.stopPropagation(); logRecipeSaved(reclog.getAttribute('data-reclog')); return; }
+  const recfav = e.target.closest('[data-recfav]');
+  if(recfav){ e.stopPropagation(); toggleRecipeFav(recfav.getAttribute('data-recfav')); return; }
+  const recedit = e.target.closest('[data-recedit]');
+  if(recedit){ openEditRecipe(recedit.getAttribute('data-recedit')); return; }
+  const row = e.target.closest('[data-add]');
+  if(row){
+    const name = row.getAttribute('data-add');
+    if(row.getAttribute('data-kind')==='zero') addZero(name);
+    else openSheet(name, false);
+  }
+});
+
+// debounced food search so the phone stays snappy over ~14k rows
+let searchTimer=null;
+$('foodSearch').addEventListener('input', ()=>{
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(renderFoods, 110);
+});
+$('filterRow').addEventListener('click', e=>{
+  const b = e.target.closest('[data-filter]'); if(!b) return;
+  currentFilter = b.getAttribute('data-filter');
+  [...$('filterRow').querySelectorAll('.filter')].forEach(x=> x.classList.toggle('on', x===b));
+  renderFoods();
+});
+
+// today: edit + delete entries
+$('entList').addEventListener('click', e=>{
+  const del = e.target.closest('[data-del]');
+  if(del){ e.stopPropagation(); if(confirm('Delete this entry?')) deleteEntry(del.getAttribute('data-del')); return; }
+  const row = e.target.closest('[data-edit]');
+  if(row) openEdit(row.getAttribute('data-edit'));
+});
+
+// you tab — profile
+['pAge','pHeight','pWeight','pActivity'].forEach(id=> $(id).addEventListener('input', ()=>{
+  const p = state.profile;
+  p.age = +$('pAge').value || p.age;
+  p.height = +$('pHeight').value || p.height;
+  p.weight = +$('pWeight').value || p.weight;
+  p.activity = $('pActivity').value;
+  save(); updateEstimate();
+}));
+$('sexSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; state.profile.sex=b.getAttribute('data-sex'); setSeg($('sexSeg'),'sex',state.profile.sex); save(); updateEstimate(); });
+$('goalSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; state.profile.goal=b.getAttribute('data-goal'); setSeg($('goalSeg'),'goal',state.profile.goal); save(); updateEstimate(); });
+$('htUnit').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; state.profile.heightUnit=b.getAttribute('data-u'); setUnit($('htUnit'),state.profile.heightUnit); save(); });
+$('wtUnit').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; state.profile.weightUnit=b.getAttribute('data-u'); setUnit($('wtUnit'),state.profile.weightUnit); save(); });
+$('btnApplyEst').addEventListener('click', ()=>{ state.target.daily = estimateDaily(state.profile); save(); renderYou(); renderToday(); toast('Target set to ' + state.target.daily + ' pts/day'); });
+
+// target manual
+$('tDaily').addEventListener('input', ()=>{ state.target.daily = +$('tDaily').value || 0; save(); updateTargetInfo(); renderToday(); });
+$('tCushion').addEventListener('input', ()=>{ state.target.cushion = +$('tCushion').value || 0; save(); updateTargetInfo(); renderToday(); });
+
+// week start
+if($('weekStart')) $('weekStart').addEventListener('change', ()=>{
+  state.weekStartDay = +$('weekStart').value || 0;
+  save(); renderToday(); renderWeeks();
+});
+
+// activity sheet
+$('btnAddEx').addEventListener('click', openActivitySheet);
+$('xIntSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) setExIntensity(b.getAttribute('data-int')); });
+$('xMin').addEventListener('input', updateExPreview);
+$('xSave').addEventListener('click', saveActivity);
+$('xDelete').addEventListener('click', ()=>{ if(exEditingId) deleteActivity(exEditingId); });
+// today: edit + delete activity sessions
+$('exList').addEventListener('click', e=>{
+  const del = e.target.closest('[data-exdel]');
+  if(del){ e.stopPropagation(); if(confirm('Delete this activity?')) deleteActivity(del.getAttribute('data-exdel')); return; }
+  const row = e.target.closest('[data-exedit]');
+  if(row) openEditActivity(row.getAttribute('data-exedit'));
+});
+
+// weight check-ins
+$('wUnitSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; state.weightUnit=b.getAttribute('data-unit'); save(); renderWeight(); });
+$('wAdd').addEventListener('click', addWeightCheckin);
+$('wList').addEventListener('click', e=>{
+  const del = e.target.closest('[data-wtdel]');
+  if(del){ e.stopPropagation(); if(confirm('Delete this check‑in?')) deleteWeight(del.getAttribute('data-wtdel')); }
+});
+
+// trend range controls (Weeks tab + Weight tab)
+$('wkUnitSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; trendCfg('weeks').unit=b.getAttribute('data-unit'); save(); renderWeeks(); });
+$('wtUnitSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; trendCfg('weight').unit=b.getAttribute('data-unit'); save(); renderWeight(); });
+function bumpTrend(name, delta, valId, renderFn){
+  const c = trendCfg(name);
+  c.count = Math.max(2, Math.min((+c.count||10)+delta, 60));
+  const v = $(valId); if(v) v.textContent = c.count;
+  save(); renderFn();
+}
+$('wkCountMinus').addEventListener('click', ()=> bumpTrend('weeks', -1, 'wkCountVal', renderWeeks));
+$('wkCountPlus').addEventListener('click',  ()=> bumpTrend('weeks', +1, 'wkCountVal', renderWeeks));
+$('wtCountMinus').addEventListener('click', ()=> bumpTrend('weight', -1, 'wtCountVal', renderWeight));
+$('wtCountPlus').addEventListener('click',  ()=> bumpTrend('weight', +1, 'wtCountVal', renderWeight));
+
+// weight goal + BMI source
+$('wGoal').addEventListener('input', e=>{
+  const v = +e.target.value;
+  state.weightGoal = (v>0 && isFinite(v)) ? (state.weightUnit==='kg' ? v : v/2.20462) : null;
+  save();
+  renderGoalProgress();
+});
+$('wGoalDate').addEventListener('change', e=>{
+  state.weightGoalDate = e.target.value || null;
+  save();
+  renderGoalProgress();
+});
+$('wGoalClear').addEventListener('click', ()=>{
+  state.weightGoal = null;
+  state.weightGoalDate = null;
+  save();
+  renderWeight();
+  toast('Goal cleared');
+});
+$('bmiSrc').addEventListener('click', e=>{
+  const b = e.target.closest('button');
+  if(!b) return;
+  bmiSrc = b.getAttribute('data-src');
+  setSeg($('bmiSrc'),'src',bmiSrc);
+  renderBmi();
+});
+
+// theme
+$('themeSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; state.theme=b.getAttribute('data-theme'); setSeg($('themeSeg'),'theme',state.theme); applyTheme(); save(); });
+
+// data
+$('btnSave').addEventListener('click', exportData);
+$('btnLoad').addEventListener('click', ()=> $('importFile').click());
+$('importFile').addEventListener('change', e=>{ if(e.target.files[0]) importData(e.target.files[0]); e.target.value=''; });
+$('btnReset').addEventListener('click', resetAll);
+
+// weekly backup reminder
+$('bkEnabled').addEventListener('change', e=>{ state.backup.enabled = e.target.checked; save(); showBackupBanner(); });
+$('bkIntervalSeg').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b) return;
+  state.backup.intervalDays = +b.getAttribute('data-days');
+  updateBackupUI(); save();
+});
+$('bkNow').addEventListener('click', runBackup);
+if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
+$('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
+
+// service worker
+const APP_VERSION = '8';
+(function setAppVer(){
+  const el = document.getElementById('appVer');
+  if(el) el.textContent = 'v' + APP_VERSION;
+})();
+if('serviceWorker' in navigator && location.protocol!=='file:'){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+    // If a newer worker installs while this (possibly stale) page is open,
+    // prompt a one-tap refresh so the user gets the latest code + layout fixes.
+    navigator.serviceWorker.addEventListener('updatefound', ()=>{
+      navigator.serviceWorker.getRegistration().then(reg=>{
+        const inst = reg && reg.installing;
+        if(!inst) return;
+        inst.addEventListener('statechanged', ()=>{
+          if(inst.state!=='installed') return;
+          // A new worker is waiting for the next navigation. Tell the user.
+          const toast = document.createElement('div');
+          toast.className='toast show';
+          toast.textContent='New version ready — tap to update';
+          toast.style.cursor='pointer';
+          toast.onclick=()=>{ document.body.appendChild(toast); setTimeout(()=>location.reload(), 200); };
+          document.body.appendChild(toast);
+        });
+      }).catch(()=>{});
+    });
+  });
+}
+
+// Install to home screen
+let deferredInstall = null;
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+const installed = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+
+if(!installed){
+  // Android / Chrome — programmatic install
+  window.addEventListener('beforeinstallprompt', e=>{
+    e.preventDefault();
+    deferredInstall = e;
+    const hint = $('installHint');
+    if(hint) hint.style.display='block';
+  });
+  // iOS — show share-button instructions
+  if(isIOS){
+    const hint = $('installHint');
+    if(hint){
+      hint.style.display='block';
+      $('installHintSub').innerHTML = 'Tap the <b>Share</b> button in Safari, then <b>Add to Home Screen</b>. Works offline after the first load.';
+    }
+    // iOS: hide the Install button, it's not usable
+    const btn = $('installBtn');
+    if(btn) btn.style.display='none';
+  }
+}
+
+const installBtn = $('installBtn');
+const installDismiss = $('installDismiss');
+const installHintEl = $('installHint');
+if(installBtn) installBtn.addEventListener('click', ()=>{
+  if(deferredInstall){
+    deferredInstall.prompt();
+    deferredInstall.userChoice.then(()=>{ deferredInstall = null; });
+  }
+});
+if(installDismiss) installDismiss.addEventListener('click', ()=>{
+  if(installHintEl) installHintEl.style.display='none';
+  localStorage.setItem('sticky.installHintDismissed','1');
+});
+// Don't re-show after dismissal
+if(installHintEl && localStorage.getItem('sticky.installHintDismissed')){
+  installHintEl.style.display='none';
+}
+
+/* ---------- boot ---------- */
+function updateFileNote(){
+  const el = $('fileNote');
+  if(!el) return;
+  el.innerHTML = 'Your data is saved on this device automatically. <b>Save to folder</b> also writes a portable copy to <b>ww-logger.json</b> so you can copy the folder to another device; <b>Load from folder</b> reads it back in.';
+}
+async function bootLoadFromFolder(){
+  // One-time convenience, not background sync: on a fresh device (no auto-saved data yet) that
+  // serves this folder over http/localhost, pull the folder's ww-logger.json so it "just works".
+  // A file:// page (Safari / iPhone) can't read a sibling file, so it starts from its own saved
+  // copy or the defaults; "Load from folder" imports a copy from another device.
+  if(location.protocol!=='http:' && location.protocol!=='https:') return;
+  if(localStorage.getItem(KEY)) return;            // this device already has its data
+  try{
+    const res = await fetch(DATA_FILE, {cache:'no-store'});
+    if(!res.ok) return;
+    const s = await res.json();
+    if(s && typeof s==='object'){ applyImported(s); toast('Loaded ' + DATA_FILE); }
+  }catch(e){ /* not present / not readable — keep the defaults */ }
+}
+updateFileNote();
+applyTheme();
+updateLastSaved(parseInt(localStorage.getItem(LS_LAST)||'0', 10));
+bootLoadFromFolder();
+renderAll();
+updateBackupUI();
+showBackupBanner();
+</script>
+</body>
+</html>
