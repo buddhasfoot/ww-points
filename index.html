@@ -140,6 +140,9 @@
   .btn.ghost{background:var(--chip);color:var(--ink);box-shadow:none}
   .btn.small{padding:9px 12px;font-size:14px;width:auto}
   .btn.danger{background:transparent;color:var(--danger);border:1.5px solid color-mix(in srgb,var(--danger) 40%,transparent)}
+  /* color variants of the primary .btn — scan = blue, add-to-recipe = orange */
+  .btn.blue{background:#2563eb;color:#fff;box-shadow:0 4px 14px rgba(37,99,235,.28)}
+  .btn.orange{background:#ea580c;color:#fff;box-shadow:0 4px 14px rgba(234,88,12,.28)}
 
   /* tab bar */
   .tabbar{
@@ -358,7 +361,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v13, the page is stale: clear website data and reload">v13</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v14, the page is stale: clear website data and reload">v14</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -811,8 +814,8 @@
   <label class="check"><input type="checkbox" id="addSaveCustom" style="width:auto"> Save as a food I can reuse</label>
 
   <button class="btn" id="addSave" style="margin-top:8px">Add to log</button>
-  <button class="btn ghost small" id="addSaveRecipe" style="margin-top:8px">＋ Add to recipe</button>
-<button class="btn ghost small" id="scanFromSheet" style="margin-top:8px">📷 Scan barcode</button>
+  <button class="btn orange" id="addSaveRecipe" style="margin-top:8px">＋ Add to recipe</button>
+<button class="btn blue" id="scanFromSheet" style="margin-top:8px">📷 Scan barcode</button>
   <button class="btn ghost hide" id="btnDeleteEntry" style="margin-top:8px">Delete this entry</button>
 </div>
 
@@ -863,7 +866,7 @@
     <label>Ingredients</label>
     <div id="rIngredients"></div>
     <button class="btn ghost" id="rAddIng" style="margin-top:8px">+ Add ingredient</button>
-<button class="btn ghost small" id="scanFromRecipe" style="margin-top:8px">📷 Scan barcode for ingredient</button>
+<button class="btn blue" id="scanFromRecipe" style="margin-top:8px">📷 Scan barcode for ingredient</button>
   </div>
   <div class="preview">
     <div>
@@ -3447,7 +3450,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '13';
+const APP_VERSION = '14';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
