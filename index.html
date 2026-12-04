@@ -351,7 +351,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v8, the page is stale: clear website data and reload">v8</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v9, the page is stale: clear website data and reload">v9</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -1008,40 +1008,114 @@ function currentUnit(){
   return on ? on.getAttribute('data-u') : 'g';
 }
 
-/* ---------- 0-point foods (WW "Green List" style) ---------- */
+/* ---------- 0-point foods (official WW ZeroPoint Foods list, July 2025) ---------- */
 const ZERO_FOODS = {
-  'Fruit (fresh, whole)': [
-    'apple','apricot','banana','blackberry','blueberry','boysenberry','cherry','cranberry (fresh)','currant',
-    'fig','grape','grapefruit','gooseberry','guava','huckleberry','kiwi','lemon','lime','mandarin','mulberry',
-    'nectarine','orange','papaya','peach','pear','persimmon','pineapple','plum','pomegranate','raspberry',
-    'soursop','strawberry','tangerine','watermelon','cantaloupe','honeydew','muskmelon','loquat','quince','tomato'
+  'Avocados': [
+    'Avocados',
+    'Guacamole, made without sugar or fat'
   ],
-  'Vegetables (non-starchy)': [
-    'arugula','asparagus','artichoke','bamboo shoots','bean sprouts','beet greens','bell pepper','broccoli',
-    'brussels sprouts','cabbage','cauliflower','celery','chard','chili pepper','chives','cucumber','endive',
-    'escarole','fennel','garlic','garlic scapes','ginger','green onion','jicama','kale','leek','lettuce',
-    'mushroom','okra','onion','pea (snow / edamame)','poblano','pumpkin (fresh)','radish','rhubarb','rutabaga',
-    'sorrel','spinach','squash (zucchini / butternut / acorn)','tomatillo','turnip','watercress','zucchini',
-    'olive','pickles','sauerkraut','cucumber (dill)'
+  'Beans, Peas & Lentils': [
+    'Adzuki beans','Alfalfa sprouts','Bean sprouts','Black beans','Black-eyed peas',
+    'Cannellini beans','Chickpeas','Edamame','Fava beans','Great northern beans',
+    'Green peas','Kidney beans','Lentils','Lima beans','Lupini beans',
+    'Navy beans','Peas','Pinto beans','Refried beans, fat-free, canned','Soybeans','Split peas'
   ],
-  'Lean protein & seafood': [
-    'egg white','chicken breast','skinless chicken','turkey breast','skinless turkey','shrimp','lobster','crab',
-    'clams','mussels','oysters','scallops','squid / calamari','tofu (firm)','cod','haddock','halibut','flounder',
-    'pollock','sole','sea bass','tilapia','catfish','tuna (canned in water)','canned sardines (water)'
+  'Brown Rice, Quinoa & Other Whole Grains': [
+    'Amaranth','Ancient grain mix, without seeds','Barley, hull-less','Barley, whole or hulled',
+    'Brown basmati rice','Brown jasmine rice','Brown rice','Brown rice, instant',
+    'Brown rice, quick-cooking','Brown rice (100%) cereal','Brown rice–quinoa blend','Buckwheat',
+    'Bulgur','Farro','Freekeh','Kamut','Kasha','Millet','Quinoa','Red quinoa',
+    'Rye berries','Sorghum','Spelt','Spelt berries','Teff','Tricolor quinoa',
+    'Wheat berries','Whole-grain sorghum','Whole-wheat couscous','Wild rice','Wild rice–brown rice blend'
   ],
-  'Dairy (fat-free / nonfat)': [
-    'skim milk','fat-free milk','fat-free plain yogurt','fat-free cottage cheese','nonfat cheese'
+  'Poultry': [
+    'Chicken breast, skinless','Ground chicken breast','Ground turkey, 98% fat-free',
+    'Ground turkey breast','Turkey breast, skinless'
   ],
-  'Drinks (zero / diet)': [
-    'water','sparkling water','seltzer','black coffee','black tea','herbal tea','unsweetened iced tea',
-    'diet soda','sugar-free soda','zero-calorie drink','light beer','club soda'
+  'Corn & Popcorn': [
+    'Corn, canned','Corn (sweet, white, or yellow), fresh','Corn on the cob','Hominy',
+    'Popcorn, air-popped without oil, butter, or sugar',
+    'Popcorn with salt and/or spice, air-popped without oil, butter, or sugar',
+    'Popping corn (for popping at home)'
   ],
-  'Other': [
-    'egg white','herbs & spices (small amounts)','vinegar','yellow mustard','hot sauce (small)',
-    'sugar-free jelly','canned black beans (0 pts in WW)'
+  'Eggs': [
+    'Eggs','Eggs, hard-boiled or soft-boiled','Eggs, scrambled, made without fat',
+    'Egg whites','Egg yolks','Liquid egg substitute, made from egg whites'
+  ],
+  'Fish & Shellfish': [
+    'Abalone','Alaskan king crab','Anchovies, canned in water','Arctic char','Bluefish',
+    'Branzino','Butterfish','Carp','Catfish','Caviar','Clams','Cod','Crabmeat, lump',
+    'Crayfish','Cuttlefish','Eel','Fish roe','Flounder','Grouper','Haddock','Halibut',
+    'Herring','Lobster','Mahi-mahi','Monkfish','Mussels','Octopus','Orange roughy',
+    'Oysters','Perch','Pike','Pollock','Pompano','Salmon','Sardines, canned in water or sauce',
+    'Sashimi','Scallops','Sea bass','Sea cucumber','Sea urchin','Shrimp','Smelt',
+    'Smoked fish (haddock, salmon, sturgeon, trout, and whitefish)','Snails','Snapper','Sole',
+    'Squid','Steelhead trout','Striped bass','Sturgeon','Swordfish','Tilapia','Trout','Tuna',
+    'Tuna, canned in water','Turbot','Wahoo','Whitefish'
+  ],
+  'Fruits': [
+    'Apples','Applesauce, unsweetened','Apricots, fresh','Bananas','Blackberries','Blueberries',
+    'Cantaloupes','Cherries','Clementines','Cranberries, fresh','Dragon fruit','Figs, fresh',
+    'Frozen mixed berries, unsweetened','Fruit, canned in water with or without artificial sweeteners',
+    'Fruit cocktail, unsweetened','Fruit salad, unsweetened','Grapefruit','Grapes','Guavas',
+    'Honeydew melons','Jackfruit','Kiwis','Kumquats','Lemons','Limes','Mangoes','Meyer lemons',
+    'Nectarines','Oranges','Papayas','Peaches','Pears','Persimmons','Pineapples','Plums',
+    'Pomegranates','Pomelos','Raspberries','Star fruit','Strawberries','Tangerines','Watermelons'
+  ],
+  'Non-starchy veggies': [
+    'Artichoke hearts, without oil','Arugula','Asparagus','Baby corn','Bamboo shoots',
+    'Beet greens','Beets','Bell peppers','Bok choy','Broccoli','Broccoli rabe','Broccoli slaw',
+    'Brussels sprouts','Butter lettuce (Bibb or Boston)','Butternut squash','Cabbage','Carrots',
+    'Cauliflower','Cauliflower rice','Celery','Chiles','Coleslaw mix','Collard greens','Cucumbers',
+    'Delicata squash','Eggplants','Endive','Escarole','Fennel','Frozen stir-fry vegetables, without sauce',
+    'Frozen vegetable mixes','Green beans','Green leaf lettuce','Hearts of palm','Iceberg lettuce',
+    'Jalapeño peppers','Jicama','Kale','Kohlrabi','Leeks','Mixed greens','Mushrooms','Mustard greens',
+    'Napa cabbage','Nori (dried seaweed)','Oak leaf lettuce','Okra','Onions','Pea shoots',
+    'Pickles, unsweetened','Pico de gallo','Pimientos, canned','Pumpkin','Pumpkin purée','Radishes',
+    'Red leaf lettuce','Romaine lettuce','Rutabaga','Salsa, fat-free','Sauerkraut','Scallions',
+    'Shallots','Snow peas','Spaghetti squash','Spinach','Summer squash','Sugar snap peas','Swiss chard',
+    'Tomatillos','Tomato purée, canned','Tomatoes','Turnips','Water chestnuts','Wax beans','Zucchini'
+  ],
+  'Oats & Oatmeal': [
+    'Oatmeal, plain','Oatmeal, plain, instant','Oats','Oats, quick-cooking','Rolled oats',
+    'Rolled whole-grain wheat or wheat flakes, unsweetened','Steel-cut oats'
+  ],
+  'Pasta & Noodles': [
+    'Black bean pasta','Chickpea pasta','Lentil pasta','Lupin pasta','Pea pasta',
+    'Shirataki (konjac) noodles',
+    'Whole-grain (100%) pasta (all shapes and all grains, including rye, spelt, and wheat)'
+  ],
+  'Potatoes & Starchy Veggies': [
+    'Acorn squash','Baby potatoes','Chestnuts','Fingerling potatoes',
+    'Frozen potatoes, prepared without fat','Idaho potatoes','Japanese sweet potatoes',
+    'Jerusalem artichokes','Lotus root','New potatoes','Parsnips','Plantains','Potatoes, baked',
+    'Potatoes, mashed, plain','Potatoes, roasted without oil','Potato wedges, oven-roasted without oil',
+    'Purple potatoes','Red potatoes','Russet potatoes','Sweet potatoes','Sweet potatoes, baked',
+    'Sweet potatoes, mashed, plain','Sweet potatoes, roasted without oil',
+    'Sweet potatoes, unsweetened, canned','Sweet potato wedges, oven-roasted without oil','Taro',
+    'White potatoes','Yams','Yellow potatoes','Yucca','Yukon Gold potatoes'
+  ],
+  'Tofu & Tempeh': [
+    'Smoked tofu','Tempeh','Tofu, firm','Tofu, silken','Tofu, soft'
+  ],
+  'Yogurt & Cottage Cheese': [
+    'Almond yogurt, plain','Cottage cheese, plain nonfat','Greek yogurt, plain nonfat',
+    'Quark, plain, up to 1% fat','Soy yogurt, plain','Yogurt, plain nonfat'
   ]
 };
 const ZERO_NAMES = new Set(Object.values(ZERO_FOODS).flat().map(n => n.trim().toLowerCase()));
+// Non-starchy veggies log at 0 pts, but every serving EARNS 1 point toward the daily
+// budget ("For every one-cup serving ... you can earn 1 Points value to your daily
+// Budget"). Earned points are derived from the day's logged entries — never stored —
+// so editing or deleting an entry keeps the math honest automatically.
+const VEGGIE_NAMES = new Set((ZERO_FOODS['Non-starchy veggies']||[]).map(n => n.trim().toLowerCase()));
+const veggieEarned = dayKey => state.entries
+  .filter(e => e.date===dayKey && VEGGIE_NAMES.has((e.name||'').trim().toLowerCase())).length;
+// Per-category footnotes shown under the Foods-tab heading.
+const ZERO_CAT_HINTS = {
+  'Brown Rice, Quinoa & Other Whole Grains': 'Quick-cooking barley is pearled, which disqualifies it from being a ZeroPoint food.',
+  'Non-starchy veggies': 'All these non-starchy veggies have Points®-earning potential! For every one-cup serving (roughly one handful), raw or cooked, you can earn 1 Points value to your daily Budget.'
+};
 
 /* ---------- Common foods (approx. per-serving macros) ---------- */
 const COMMON_FOODS = [
@@ -1301,7 +1375,10 @@ function renderTop(){
 }
 
 function renderToday(){
-  const D = state.target.daily||0;
+  // Non-starchy veggies earn 1 pt per logged serving toward the daily budget —
+  // derived from the day's entries, so it stays correct across edits/deletes.
+  const earned = veggieEarned(selKey());
+  const D = (state.target.daily||0) + earned;
   const used = dailyUsed();
   const remaining = D - used;
   const wUsed = selWeeklyUsed();
@@ -1329,7 +1406,8 @@ function renderToday(){
   ring.style.stroke = st.cls==='danger'?'var(--danger)': st.cls==='warn'?'var(--warn)':'var(--ok)';
   $('ringNum').textContent = ptsLabel(over ? Math.abs(remaining) : remaining);
   $('ringLab').textContent = over ? 'over today' : 'pts left today';
-  $('dailySub').innerHTML = '<b class="tabular">'+ptsLabel(used)+'</b> of <b class="tabular">'+ptsLabel(D)+'</b> pts used';
+  $('dailySub').innerHTML = '<b class="tabular">'+ptsLabel(used)+'</b> of <b class="tabular">'+ptsLabel(D)+'</b> pts used'+
+    (earned ? ' · <b class="tabular">+'+ptsLabel(earned)+'</b> earned from veggies' : '');
   const pill = $('dailyStatus');
   pill.textContent = st.label;
   pill.className = 'pill status-'+st.cls;
@@ -1421,9 +1499,11 @@ function renderFoods(){
       : (FOOD_LOW.length ? 'Tip: type to search 14,000+ USDA foods — points fill in automatically.' : '');
   }
 
-  const section = (title, items) => {
+  const section = (title, items, hint) => {
     if(!items.length) return '';
-    return '<div class="grp"><h4>'+title+'</h4>'+ items.map(rowHTML).join('') +'</div>';
+    return '<div class="grp"><h4>'+title+'</h4>'+
+      (hint ? '<div class="hint" style="margin:-2px 0 8px">'+esc(hint)+'</div>' : '')+
+      items.map(rowHTML).join('') +'</div>';
   };
   const rowHTML = it => {
     const pts = it.zero ? '0' : (it.points!=null ? ptsLabel(it.points) : (it.cal!=null ? ptsLabel(smartPoints(it.cal,it.sat,it.sug,it.prot)) : '—'));
@@ -1461,7 +1541,7 @@ function renderFoods(){
   if(F==='all' || F==='zero'){
     for(const cat in ZERO_FOODS){
       const items = ZERO_FOODS[cat].filter(match).map(n=>({name:n, zero:true, kind:'zero'}));
-      out += section(cat, items);
+      out += section(cat, items, ZERO_CAT_HINTS[cat]||'');
     }
   }
   if(F==='all' || F==='common'){
@@ -2222,7 +2302,7 @@ function addZero(name){
   state.entries.push(e);
   state.recent = [name, ...state.recent.filter(n=>n.toLowerCase()!==name.toLowerCase())].slice(0,8);
   save(); renderAll();
-  toast('Added ' + name + ' · 0 pts');
+  toast('Added ' + name + ' · 0 pts' + (VEGGIE_NAMES.has(name.toLowerCase()) ? ' · +1 earned toward today’s budget' : ''));
 }
 function toggleFav(name){
   const key = name.toLowerCase();
@@ -3228,7 +3308,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '8';
+const APP_VERSION = '9';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
