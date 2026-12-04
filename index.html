@@ -358,7 +358,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v11, the page is stale: clear website data and reload">v11</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v12, the page is stale: clear website data and reload">v12</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -747,6 +747,7 @@
 
   <div id="blockNutrition">
     <div class="field" id="addServingsWrap"><label>Servings</label><input id="addServings" type="number" inputmode="decimal" min="0.1" step="0.5" value="1"></div>
+    <div class="field"><label>Serving size</label><input id="addServingSize" type="text" placeholder="e.g. 1 bar (45 g), 1 cup" autocomplete="off"></div>
     <div class="field" id="addGramsWrap"><label>Amount</label>
       <div class="amount-row">
         <input id="addGrams" type="number" inputmode="decimal" min="0.1" step="0.5" placeholder="amount">
@@ -1561,7 +1562,7 @@ function renderFoods(){
   if(F==='fav'){
     const items = state.favorites.filter(n=>match(n)).map(n=>{
       const f = findFood(n);
-      return {name:n, kind:'fav', zero:f&&f.zero, points:f&&f.points, cal:f&&f.cal, sat:f&&f.sat, sug:f&&f.sug, prot:f&&f.prot};
+      return {name:n, kind:'fav', zero:f&&f.zero, points:f&&f.points, cal:f&&f.cal, sat:f&&f.sat, sug:f&&f.sug, prot:f&&f.prot, serving:f&&f.serving};
     });
     out += section('Favorites', items);
     // Favorited recipes surface here too, in their own group below the favorite foods.
@@ -1569,7 +1570,7 @@ function renderFoods(){
     if(favRecs.length) out += '<div class="grp"><h4>Favorite recipes</h4>'+ favRecs.map(recipeRowHTML).join('')+'</div>';
   }
   if(F==='all' || F==='custom'){
-    const items = state.custom.filter(f=>match(f.name)).map(f=>({name:f.name, kind:'custom', points:f.points, cal:f.cal, sat:f.sat, sug:f.sug, prot:f.prot, zero:f.zero}));
+    const items = state.custom.filter(f=>match(f.name)).map(f=>({name:f.name, kind:'custom', points:f.points, cal:f.cal, sat:f.sat, sug:f.sug, prot:f.prot, zero:f.zero, serving:f.serving}));
     out += section('Custom foods', items);
   }
   if(F==='all'){
@@ -2159,6 +2160,7 @@ function resetSheet(){
   setMode('nutrition');
   sheetFood = null;
   $('addName').value=''; $('addServings').value='1';
+  $('addServingSize').value='';
   $('addCal').value=''; $('addSat').value=''; $('addSug').value=''; $('addProt').value='';
   $('addGrams').value='';
   setUnit($('addUnitSeg'),'g');
@@ -2181,6 +2183,8 @@ function setModeSeg(m){
 function prefillFromName(name){
   $('addName').value = name;
   const f = findFood(name);
+  // a saved food may carry its published serving size ("1 bar (45 g)") — show it
+  $('addServingSize').value = (f && f.serving) || '';
   if(f && f.cal!=null){
     setMode('nutrition');
     $('addServings').value = 1;
@@ -2337,6 +2341,9 @@ function saveEntry(){
     // this stops the old compounding bug where the *served* values were stored and then
     // multiplied by servings again every time the food was re-added.
     const cf = {name, points, zero:points===0};
+    // the sheet's serving-size description ("1 bar (45 g)") rides along with the food
+    const ss = ($('addServingSize').value||'').trim();
+    if(ss) cf.serving = ss;
     if(cal!=null){
       cf.cal  = round1(+$('addCal').value||0);
       cf.sat  = round1(+$('addSat').value||0);
@@ -2937,6 +2944,7 @@ function scanResult(item){
   $('addSat').value = round1(item.sat);
   $('addSug').value = round1(item.sug);
   $('addProt').value = round1(item.prot);
+  $('addServingSize').value = item.servingSize || '';
   $('addSaveCustom').checked = true;
   updateAddPreview();
 }
@@ -3382,7 +3390,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '11';
+const APP_VERSION = '12';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
