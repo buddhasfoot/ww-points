@@ -361,7 +361,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v17, the page is stale: clear website data and reload">v17</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v18, the page is stale: clear website data and reload">v18</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -527,7 +527,7 @@
       </div>
       <div class="field">
         <label>Zero-point foods in your plan</label>
-        <div class="hint" style="margin:-2px 0 4px">Checked groups count as zero-point foods. The first eight also lower your daily target, exactly as on calculator.now.</div>
+        <div class="hint" style="margin:-2px 0 4px">Pick up to 5 groups. Checked ones log at 0 pts and lower your daily target; unchecked ones log at their looked-up points instead.</div>
         <div id="zeroFoods" style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
           <label class="check"><input type="checkbox" data-zf="fruits" style="width:auto" checked> Fruits</label>
           <label class="check"><input type="checkbox" data-zf="vegetables" style="width:auto" checked> Non-starchy veggies</label>
@@ -1190,6 +1190,131 @@ function isZeroFoodOn(name){
   return !!k && zeroFoodsOn().includes(k);
 }
 
+/* ---------- zero-food point lookup ----------
+   While a group is unchecked its foods get a real points value instead of 0:
+   each curated name is matched against the bundled USDA rows word by word
+   (trailing qualifiers are dropped until something matches; a last pass
+   matches word prefixes, kiwi → kiwifruit) and priced with the same formula
+   + published serving the database rows show. Dried/concentrated and heavily
+   processed forms (flours, juices, fried coatings, syrups…) never win unless
+   nothing else exists. Built once, on first use, and read live — so changing
+   the checkboxes instantly changes what every food is worth. A name with no
+   sensible match stays null and the add sheet asks for the points by hand. */
+const ZERO_STOP = new Set(['made','without','or','and','of','the','in','with','to','up','for','a','an','at','on']);
+const ZERO_BAD_FORM = new Set(['uncooked','dry','dried','powder','powdered','flour','juice','drink','syrup','nectar','babyfood',
+                               'candy','cookie','sandwich','fried','coated','breaded','battered','sweetened']);
+const zeroSingular = t => {
+  if(t.length>4 && t.endsWith('oes')) return t.slice(0,-2);            // mangoes → mango
+  return (t.length>3 && t.endsWith('s') && !t.endsWith('ss')) ? t.slice(0,-1) : t;
+};
+const zeroNorm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');   // "purée" → "puree"
+let zeroLookupCache = null;
+function buildZeroLookup(){
+  const map = new Map();
+  const idx = new Map();                 // word form → row indices
+  const rowTokens = [];
+  const nameBad = [];                    // dried/concentrated or heavily processed form
+  const calBad = [];                     // calorie density that only happens dry
+  for(let i=0;i<FOOD_LOW.length;i++){
+    const toks = zeroNorm(FOOD_LOW[i]||'').split(/[^a-z0-9]+/).filter(Boolean);
+    rowTokens.push(toks.length);
+    nameBad.push(toks.some(t => ZERO_BAD_FORM.has(t) || ZERO_BAD_FORM.has(zeroSingular(t))));
+    calBad.push((+FOODS[i][3]||0) > 300);
+    const seen = new Set();
+    for(const t of toks){
+      const s = zeroSingular(t);
+      for(const form of (s===t ? [t] : [t, s])){
+        if(seen.has(form)) continue;
+        seen.add(form);
+        let list = idx.get(form);
+        if(!list){ list = []; idx.set(form, list); }
+        list.push(i);
+      }
+    }
+  }
+  const listsFor = t => {
+    const s = zeroSingular(t);
+    const a = idx.get(t), b = (s!==t) ? idx.get(s) : null;
+    if(!a && !b) return null;
+    if(!a) return b;
+    if(!b) return a;
+    const set = new Set(a); for(const i of b) set.add(i);
+    return [...set];
+  };
+  // exact lists + every indexed word that starts with t (kiwis → kiwi → kiwifruit)
+  const idxKeys = [...idx.keys()].sort();
+  const listsForPrefix = t => {
+    const s = zeroSingular(t);
+    const base = listsFor(t);
+    const out = base ? [...base] : [];
+    const have = new Set(out);
+    for(const form of (s===t ? [t] : [t, s])){
+      let lo = 0, hi = idxKeys.length;                       // first key >= form
+      while(lo < hi){ const mid = (lo+hi)>>1; if(idxKeys[mid] < form) lo = mid+1; else hi = mid; }
+      for(let k = lo; k < idxKeys.length; k++){
+        const key = idxKeys[k];
+        if(!key.startsWith(form)) break;
+        if(key === form) continue;                           // the exact word — already covered
+        for(const i of idx.get(key)) if(!have.has(i)){ have.add(i); out.push(i); }
+      }
+    }
+    return out.length ? out : null;
+  };
+  const priceRow = i => { const row = FOODS[i]; return foodPointsForGrams(foodPer100(row), foodDefaultG(row)); };
+  const attempt = (toks, expand) => {
+    const lists = toks.map(t => expand ? listsForPrefix(t) : listsFor(t));
+    if(!lists.every(l => l && l.length)) return null;
+    const order = lists.map((l,i)=>i).sort((x,y)=>lists[x].length-lists[y].length);
+    let cand = lists[order[0]];
+    for(let k=1;k<order.length && cand.length;k++){
+      const s = new Set(lists[order[k]]);
+      cand = cand.filter(i=>s.has(i));
+    }
+    if(!cand.length) return null;
+    const good = cand.filter(i=>!nameBad[i] && !calBad[i]);       // the food as eaten
+    const pool = good.length ? good : cand.filter(i=>!nameBad[i]); // e.g. popcorn (dry by nature)
+    if(!pool.length) return null;
+    // composite dishes and odd packets dilute a pool — prefer rows that begin
+    // with the food's first word (or its singular) when any do ("Broccoli",
+    // not "Broccoli Casserole With Cheese Sauce"); price at the median of the
+    // chosen pool so one weird row can't drag the estimate
+    const p0 = zeroSingular(toks[0]);
+    const pref = pool.filter(i => {
+      const n = zeroNorm(FOOD_LOW[i]);
+      return n.startsWith(toks[0]) || (p0!==toks[0] && n.startsWith(p0));
+    });
+    const use = pref.length ? pref : pool;
+    const vals = use.map(priceRow).sort((a,b)=>a-b);
+    const mid = vals.length>>1;
+    return vals.length % 2 ? vals[mid] : (vals[mid-1]+vals[mid])/2;
+  };
+  for(const cat in ZERO_FOODS){
+    for(const name of ZERO_FOODS[cat]){
+      const low = zeroNorm(name);
+      let toks = low.split(/[^a-z0-9]+/).filter(t => t && !ZERO_STOP.has(t));
+      let pts = null;
+      while(toks.length && pts==null){                              // word match, dropping trailing qualifiers
+        pts = attempt(toks, false);
+        if(pts==null) toks = toks.slice(0, -1);
+      }
+      if(pts==null){                                                // last resort: word-prefix match
+        toks = low.split(/[^a-z0-9]+/).filter(t => t && !ZERO_STOP.has(t));
+        while(toks.length && pts==null){
+          pts = attempt(toks, true);
+          if(pts==null) toks = toks.slice(0, -1);
+        }
+      }
+      map.set(low, pts);
+    }
+  }
+  return map;
+}
+function zeroFoodPts(name){
+  if(zeroLookupCache===null) zeroLookupCache = buildZeroLookup();
+  const v = zeroLookupCache.get(zeroNorm(name));
+  return (v==null || !isFinite(v)) ? null : v;
+}
+
 /* ---------- Common foods (approx. per-serving macros) ---------- */
 const COMMON_FOODS = [
   {name:'Grilled chicken breast (4 oz)', cal:130, sat:0.5, sug:0, prot:26},
@@ -1374,7 +1499,8 @@ const dowShort = d => 'SMTWTSS'[d.getDay()];
    weight but never uses it, so neither do we.) The weekly allowance is the
    site's fixed 35 extra points on top of daily×7. */
 const WEEKLY_ALLOWANCE = 35;                 // site: BASE_WEEKLY_POINTS
-const ZERO_POINT_REDUCTIONS = {fruits:0, vegetables:0, leanProtein:1, eggs:1, nonfatYogurt:1, beans:1, tofu:1, wholeGrains:2};
+const ZERO_POINT_REDUCTIONS = {fruits:0, vegetables:0, leanProtein:1, eggs:1, nonfatYogurt:1, beans:1, tofu:1, wholeGrains:2,
+                              avocados:1, corn:1, fish:1, potatoes:1};   // the last four: 1 pt each, as requested
 const lbsToKg = lbs => (+lbs||0) * 0.453592; // site's exact constant
 function estimateDaily(p){
   let base = 23;
@@ -1641,7 +1767,8 @@ function renderFoods(){
     for(const cat in ZERO_FOODS){
       if(F==='zero' && !isZeroCatOn(cat)) continue;   // the 0‑point filter shows only what is zero right now
       const on = isZeroCatOn(cat);
-      const items = ZERO_FOODS[cat].filter(match).map(n=>({name:n, zero:on, kind:on?'zero':'name'}));
+      // unchecked groups price each food with its looked-up USDA points
+      const items = ZERO_FOODS[cat].filter(match).map(n=>({name:n, zero:on, kind:on?'zero':'name', points:on?null:zeroFoodPts(n)}));
       out += section(cat, items, ZERO_CAT_HINTS[cat]||'');
     }
   }
@@ -2366,10 +2493,15 @@ function prefillFromName(name){
     $('addCal').value = f.cal; $('addSat').value = f.sat; $('addSug').value = f.sug; $('addProt').value = f.prot;
   }else{
     setMode('known');
-    // An off-plan zero food arrives with no data: leave the field blank so a
-    // forgotten tap can't log it as 0 by accident (saveEntry blocks empty).
-    $('addKnownPts').value = (f && f.points!=null) ? f.points
-      : (ZERO_NAMES.has(name.trim().toLowerCase()) && !isZeroFoodOn(name) ? '' : 0);
+    // Curated foods carry no macros of their own. An off-plan zero food gets
+    // its looked-up USDA points; with no match the field stays blank so a
+    // forgotten tap can't log it as 0 (saveEntry blocks empty).
+    let known = 0;
+    if(!f && ZERO_NAMES.has(name.trim().toLowerCase()) && !isZeroFoodOn(name)){
+      const zl = zeroFoodPts(name);
+      known = (zl!=null) ? zl : '';
+    }
+    $('addKnownPts').value = (f && f.points!=null) ? f.points : known;
   }
   // curated / known foods use servings, not the USDA grams control
   sheetFood = null;
@@ -2404,7 +2536,8 @@ function updateAddSuggestions(){
       if(out.length >= 12) break;
       if(n.toLowerCase().includes(q)){
         const on = isZeroCatOn(cat);
-        push({name:n, sub:cat, right: on ? '0 pts' : '—', zero:on, kind:'zero'});
+        const zl = on ? null : zeroFoodPts(n);
+        push({name:n, sub:cat, right: on ? '0 pts' : (zl!=null ? ptsLabel(zl)+' pts' : '—'), zero:on, kind:'zero'});
       }
     }
   }
@@ -2580,8 +2713,13 @@ function matchRecipeFood(name){
   const nm = (name||'').trim();
   if(!nm) return null;
   const low = nm.toLowerCase();
-  // 1) curated "zero" foods — only while their group is in the zero-point plan
-  if(ZERO_NAMES.has(low) && isZeroFoodOn(nm)) return {zero:true, perServing:0, name:nm};
+  // 1) curated "zero" foods — 0 pts while their group is in the zero-point
+  //    plan; otherwise their looked-up points; otherwise fall through
+  if(ZERO_NAMES.has(low)){
+    if(isZeroFoodOn(nm)) return {zero:true, perServing:0, name:nm};
+    const zl = zeroFoodPts(nm);
+    if(zl!=null) return {kind:'points', perServing: zl, name:nm};
+  }
   // 2) saved custom foods — per-serving macros (recompute), or a fixed points value
   for(const f of state.custom){
     if(f && f.name && f.name.toLowerCase()===low){
@@ -3490,8 +3628,16 @@ $('btnApplyEst').addEventListener('click', ()=>{ state.target.daily = estimateDa
 $('tDaily').addEventListener('input', ()=>{ state.target.daily = +$('tDaily').value || 0; save(); updateTargetInfo(); renderToday(); });
 // calculator.now estimate inputs: breastfeeding + zero-point plan
 $('pBreastfeed').addEventListener('change', ()=>{ state.profile.breastfeeding = $('pBreastfeed').value; save(); updateEstimate(); });
-$('zeroFoods').addEventListener('change', ()=>{
-  state.profile.zeroFoods = [...$('zeroFoods').querySelectorAll('input[data-zf]:checked')].map(cb=>cb.getAttribute('data-zf'));
+$('zeroFoods').addEventListener('change', e=>{
+  const boxes = [...$('zeroFoods').querySelectorAll('input[data-zf]')];
+  const checked = boxes.filter(cb=>cb.checked).map(cb=>cb.getAttribute('data-zf'));
+  // cap: at most 5 categories in the plan
+  if(e.target && e.target.getAttribute && e.target.checked && checked.length > 5){
+    e.target.checked = false;
+    toast('You can only pick 5 zero-point categories');
+    return;
+  }
+  state.profile.zeroFoods = checked;
   save(); updateEstimate(); renderFoods(); renderToday();
 });
 
@@ -3595,7 +3741,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '17';
+const APP_VERSION = '18';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
