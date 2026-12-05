@@ -361,7 +361,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v18, the page is stale: clear website data and reload">v18</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v19, the page is stale: clear website data and reload">v19</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -527,10 +527,10 @@
       </div>
       <div class="field">
         <label>Zero-point foods in your plan</label>
-        <div class="hint" style="margin:-2px 0 4px">Pick up to 5 groups. Checked ones log at 0 pts and lower your daily target; unchecked ones log at their looked-up points instead.</div>
+        <div class="hint" style="margin:-2px 0 4px">Non-starchy veggies are always in. Pick up to 5 more groups — checked ones log at 0 pts and lower your daily target; unchecked ones log at their looked-up points instead.</div>
         <div id="zeroFoods" style="display:grid;grid-template-columns:1fr 1fr;gap:0 10px">
           <label class="check"><input type="checkbox" data-zf="fruits" style="width:auto" checked> Fruits</label>
-          <label class="check"><input type="checkbox" data-zf="vegetables" style="width:auto" checked> Non-starchy veggies</label>
+          <label class="check"><input type="checkbox" data-zf="vegetables" style="width:auto" checked disabled> Non-starchy veggies</label>
           <label class="check"><input type="checkbox" data-zf="leanProtein" style="width:auto"> Lean protein</label>
           <label class="check"><input type="checkbox" data-zf="eggs" style="width:auto"> Eggs</label>
           <label class="check"><input type="checkbox" data-zf="nonfatYogurt" style="width:auto"> Non-fat yogurt</label>
@@ -1182,7 +1182,8 @@ const ZERO_NAME_KEY = new Map();
 for(const cat in ZERO_FOODS) for(const n of ZERO_FOODS[cat]) ZERO_NAME_KEY.set(n.trim().toLowerCase(), ZERO_CAT_KEY[cat]||'');
 function zeroFoodsOn(){
   const p = state.profile;
-  return Array.isArray(p.zeroFoods) ? p.zeroFoods : ['fruits','vegetables'];
+  const zf = Array.isArray(p.zeroFoods) ? p.zeroFoods : ['fruits','vegetables'];
+  return zf.includes('vegetables') ? zf : zf.concat('vegetables');   // veggies are mandatory
 }
 function isZeroCatOn(cat){ return zeroFoodsOn().includes(ZERO_CAT_KEY[cat]||''); }
 function isZeroFoodOn(name){
@@ -1414,6 +1415,7 @@ function withNewKeys(o){
   o = o || {};
   o.profile = o.profile || {};
   if(!Array.isArray(o.profile.zeroFoods)) o.profile.zeroFoods = ['fruits','vegetables'];
+  else if(!o.profile.zeroFoods.includes('vegetables')) o.profile.zeroFoods = o.profile.zeroFoods.concat('vegetables');
   if(typeof o.profile.breastfeeding!=='string') o.profile.breastfeeding = 'no';
   o.recipes = Array.isArray(o.recipes) ? o.recipes : [];
   o.backup = Object.assign({enabled:true, intervalDays:7, lastRun:null}, o.backup||{});
@@ -1824,7 +1826,8 @@ function renderYou(){
 
   $('tDaily').value = state.target.daily;
   $('pBreastfeed').value = p.breastfeeding || 'no';
-  const zf = Array.isArray(p.zeroFoods) ? p.zeroFoods : ['fruits','vegetables'];
+  const zf = (Array.isArray(p.zeroFoods) ? p.zeroFoods : ['fruits','vegetables']).concat(
+    (Array.isArray(p.zeroFoods) && !p.zeroFoods.includes('vegetables')) ? ['vegetables'] : []);
   [...$('zeroFoods').querySelectorAll('input[data-zf]')].forEach(cb => { cb.checked = zf.includes(cb.getAttribute('data-zf')); });
   if($('weekStart')) $('weekStart').value = String(state.weekStartDay||0);
   updateEstimate();
@@ -3631,10 +3634,10 @@ $('pBreastfeed').addEventListener('change', ()=>{ state.profile.breastfeeding = 
 $('zeroFoods').addEventListener('change', e=>{
   const boxes = [...$('zeroFoods').querySelectorAll('input[data-zf]')];
   const checked = boxes.filter(cb=>cb.checked).map(cb=>cb.getAttribute('data-zf'));
-  // cap: at most 5 categories in the plan
-  if(e.target && e.target.getAttribute && e.target.checked && checked.length > 5){
+  // cap: veggies are mandatory (locked on) + at most 5 more groups = 6 total
+  if(e.target && e.target.getAttribute && e.target.checked && checked.length > 6){
     e.target.checked = false;
-    toast('You can only pick 5 zero-point categories');
+    toast('Veggies are always in — you can pick 5 more groups');
     return;
   }
   state.profile.zeroFoods = checked;
@@ -3741,7 +3744,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '18';
+const APP_VERSION = '19';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
