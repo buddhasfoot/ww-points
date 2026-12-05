@@ -361,7 +361,7 @@
 <header class="topbar">
   <div class="brand"><span class="dot">W</span> WW Logger</div>
   <div style="display:flex;align-items:center;gap:8px">
-    <span class="ver" id="appVer" title="App version — if this is NOT v19, the page is stale: clear website data and reload">v19</span>
+    <span class="ver" id="appVer" title="App version — if this is NOT v20, the page is stale: clear website data and reload">v20</span>
     <div class="date" id="topDate">—</div>
   </div>
 </header>
@@ -458,12 +458,12 @@
       <input id="foodSearch" type="search" placeholder="Search 14,000+ USDA foods, 0‑point items…" autocomplete="off">
     </div>
     <div class="filter-row" id="filterRow">
-      <button class="filter on" data-filter="all">All</button>
       <button class="filter" data-filter="zero">0‑point</button>
-      <button class="filter" data-filter="common">Common</button>
       <button class="filter" data-filter="fav">★ Favorites</button>
-      <button class="filter" data-filter="custom">Custom</button>
       <button class="filter" data-filter="recipes">📖 Recipes</button>
+      <button class="filter" data-filter="custom">Custom</button>
+      <button class="filter" data-filter="common">Common</button>
+      <button class="filter on" data-filter="all">All</button>
     </div>
     <div class="hint" id="dbNote" style="padding:2px 4px 0"></div>
     <div id="foodsList"></div>
@@ -3744,7 +3744,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '19';
+const APP_VERSION = '20';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
