@@ -1657,10 +1657,11 @@ function renderToday(){
   ring.style.strokeDashoffset = C*(1-ratio);
   ring.style.stroke = st.cls==='danger'?'var(--danger)': st.cls==='warn'?'var(--warn)':'var(--ok)';
   $('ringNum').textContent = ptsLabel(over ? Math.abs(remaining) : remaining);
-  $('ringLab').textContent = over ? 'over today' : 'pts left today';
+  $('ringLab').textContent = (over ? 'over' : 'pts left') + (isToday ? ' today' : (isYesterday ? ' yesterday' : ''));
   $('dailySub').innerHTML = '<b class="tabular">'+ptsLabel(used)+'</b> of <b class="tabular">'+ptsLabel(D)+'</b> pts used'+
     (earned ? ' · <b class="tabular">+'+ptsLabel(earned)+'</b> veggies' : '')+
-    (act ? ' · <b class="tabular">+'+ptsLabel(act)+'</b> activity' : '');
+    (act ? ' · <b class="tabular">+'+ptsLabel(act)+'</b> activity' : '')+
+    (over ? ' · <b class="tabular">'+ptsLabel(used-D)+'</b> over, from weekly pool' : '');
   const pill = $('dailyStatus');
   pill.textContent = st.label;
   pill.className = 'pill status-'+st.cls;
