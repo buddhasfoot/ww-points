@@ -11,9 +11,9 @@ A phone-first web app that tracks **Weight Watchers SmartPoints**. It **saves yo
 - **Builds recipes** — a list of ingredients (by weight or volume) becomes a total and **per-serving** points you can log in one tap.
 - **Scans barcodes** — a 📷 button on the add-food and recipe sheets opens a camera scanner (**ZXing**, offline-capable) that looks up products on **Open Food Facts** by EAN/UPC code and finds calories, saturated fat, sugar, and protein automatically. It scans **live** as you point the camera (first hit wins), or tap **“Scan frame”** to decode a single still (with a thumbnail so you see exactly what was read); manual barcode entry works when offline. The scanner is a pure input: on a hit (or a miss/offline) it hands off to the one shared **Add food** form — pre-filled with the looked-up macros and the product's published serving size, ready to adjust, log, or **save as a reusable food**. From the recipe sheet it instead pushes the scanned item in as one serving-based ingredient.
 - **Finds recipes fast** — a **📖 Recipes** tab in the Foods section lists every recipe you've built, and a **★** star marks your favorites so they float to the top of the list.
-- **Subtracts** food points from your daily & weekly allowance and shows what's **remaining**.
+- **Subtracts** food points from your daily budget and shows what's **remaining**; if a day goes over, the excess is covered by that day's activity points first, then by the weekly pool.
 - **Plans your goal** — with a target weight + by‑date, it works out the **daily and weekly points you need** to get there (deficit math: 1 kg ≈ 7700 kcal, Mifflin‑St Jeor maintenance, points converted at the rate implied by your daily estimate — a normal-pace goal comes out at ≈ your current estimate), warns on unsafe paces, projects when you'd hit the goal at your current target, and can apply the number as your daily target in one tap.
-- **Earns exercise (activity) points** — (weight kg × intensity × minutes) ÷ 20, rounded to the nearest 0.5 (Light ×0.03 · Moderate ×0.06 · Vigorous ×0.10; anything ≥10 min earns at least 1) — added to your weekly allowance.
+- **Earns exercise (activity) points** — (weight kg × intensity × minutes) ÷ 20, rounded to the nearest 0.5 (Light ×0.03 · Moderate ×0.06 · Vigorous ×0.10; anything ≥10 min earns at least 1) — added to the day they're earned; up to 4 unused points roll into the weekly pool.
 - **Picks the start day of your points week** (defaults to Monday, changeable).
 - **Navigates days** on the Today tab — step back or forward, or jump to today, to log to or review a past day.
 - **Views past weeks** — a bar graph of your weekly totals, with dates.
@@ -75,7 +75,7 @@ WW assigns each member a personal daily target (there's no public formula). This
 - an **approximate calculator** (sex, age, height, weight, activity, goal) — clearly labeled an *estimate*, and
 - a **manual override** (enter your own daily / weekly numbers, e.g. from your WW app).
 
-Weekly target = `daily × 7 + weekly cushion + exercise points` (cushion defaults to 10, editable).
+Weekly pool = `35 + daily carry-overs − daily overages`. The 35 is a fixed weekly allowance; a day that comes in under budget rolls up to 4 of its unused points into the pool, and a day that goes over draws its excess from the pool. Everything resets when the week starts.
 
 ### Exercise (activity) points
 
@@ -87,7 +87,7 @@ Activity Points = round( minutes × intensity ÷ 60 )
 ```
 
 - **Intensity:** Light = 1, Moderate = 2, Vigorous = 3 (a brisk walk ≈ Moderate/3).
-- Points are **added to your weekly allowance** (they raise your weekly target, so a workout lets you enjoy a bit more).
+- Points are **added to the day they are earned** — they live on that day's budget and expire at day's end. Up to **4 unused points** (daily + activity − used) roll into the **weekly pool** instead of the next day.
 
 ---
 
@@ -124,7 +124,7 @@ Build a dish from its **ingredients** and let the app do the math. Open **Foods 
 
 - **History tab** — a bar graph of your **food totals vs. target**, plus a dated list (period range, food used, target, exercise earned, remaining). **Set the range** from the control at the top — **days, weeks, months, or years**, as many periods as you like — and the same range control drives the **weight** chart on the Weight tab.
 - **Day navigation (Today tab)** — a bar above the log lets you step **back** or **forward** through days or **jump to today**, so you can log a late entry or review a past day without losing today's data.
-- **Activity** — on the Today screen you **log exercise** (activity, minutes, intensity). The points it earns show up as **"+ N pts from exercise"** on the weekly bar and fold into your weekly allowance.
+- **Activity** — on the Today screen you **log exercise** (activity, minutes, intensity). The points it earns are added to **the day it was logged** (shown on the day's points); the weekly bar tracks the weekly pool (35 + daily roll-overs) and what overages have drawn from it.
 - **Weight tab** — a **check-in** (date + weight in lb/kg) with a **line graph** of your weight over time and a dated list showing the change (Δ) from your last check-in. The tab also has three tools:
   - **Goal weight** — set a target (kg or lb) with an optional target date. A **progress bar** fills from your first check-in to the goal, shows how much is left ("X to gain/lose") and, with a date, the **weekly pace** needed to hit it. The goal also draws as a dashed line on the trend chart.
   - **BMI** — computes Body Mass Index (category + a colored scale marker). Pick the weight source: **your profile** or your **last check-in**. Categories: Underweight < 18.5, Normal 18.5–24.9, Overweight 25–29.9, Obese ≥ 30.
