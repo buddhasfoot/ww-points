@@ -1544,13 +1544,15 @@ const exercisePoints = (minutes, intensity) => {
 const activityForDay = dayKey => sumPoints(state.exercise.filter(e => e.date===dayKey));
 // A day's budget: daily target + veggie earnings + activity points earned that day.
 const dayBudget = dayKey => (state.target.daily||0) + veggieEarned(dayKey) + activityForDay(dayKey);
-// Walk a week's days (up to `upTo`, inclusive), accumulating roll-overs (≤4/day)
-// and overages (food beyond the day's budget, drawn from the weekly pool).
-function weekFlow(weekStart, upTo){
+// Walk a week's days, accumulating roll-overs (≤4/day) and overages (food beyond
+// the day's budget, drawn from the weekly pool). Only days fully in the PAST count —
+// today and future days don't touch the pool until the day is over.
+function weekFlow(weekStart){
   let carry = 0, over = 0;
+  const today = todayKey();
   for(let i=0;i<7;i++){
     const k = ymd(new Date(weekStart.getTime()+i*864e5));
-    if(k > upTo) break;                    // future days don't count yet
+    if(k >= today) break;                  // today & future days don't count until they're over
     const left = dayBudget(k) - sumPoints(entriesForDay(k));
     if(left > 0) carry += Math.min(4, left);
     else over  += -left;
@@ -1576,10 +1578,7 @@ const selKey = () => selDayKey || todayKey();
 function selWeekStart(){ return startOfWeek(selDayDate()); }
 // The selected week's roll-overs (≤4/day) and overages drawn from the weekly pool.
 function selWeekFlow(){
-  const ws = selWeekStart();
-  const end = ymd(new Date(ws.getTime()+6*864e5));
-  const upTo = end < todayKey() ? end : todayKey();
-  return weekFlow(ws, upTo);
+  return weekFlow(selWeekStart());
 }
 function shiftDay(delta){
   const d = selDayDate();
@@ -1656,12 +1655,12 @@ function renderToday(){
   ring.style.strokeDasharray = C;
   ring.style.strokeDashoffset = C*(1-ratio);
   ring.style.stroke = st.cls==='danger'?'var(--danger)': st.cls==='warn'?'var(--warn)':'var(--ok)';
-  $('ringNum').textContent = ptsLabel(over ? Math.abs(remaining) : remaining);
+  $('ringNum').textContent = ptsLabel(remaining);   // negative when over
   $('ringLab').textContent = (over ? 'over' : 'pts left') + (isToday ? ' today' : (isYesterday ? ' yesterday' : ''));
   $('dailySub').innerHTML = '<b class="tabular">'+ptsLabel(used)+'</b> of <b class="tabular">'+ptsLabel(D)+'</b> pts used'+
     (earned ? ' · <b class="tabular">+'+ptsLabel(earned)+'</b> veggies' : '')+
     (act ? ' · <b class="tabular">+'+ptsLabel(act)+'</b> activity' : '')+
-    (over ? ' · <b class="tabular">'+ptsLabel(used-D)+'</b> over, from weekly pool' : '');
+    (over ? ' · <b class="tabular">'+ptsLabel(used-D)+'</b> over'+(isToday ? '' : ', from weekly pool') : '');
   const pill = $('dailyStatus');
   pill.textContent = st.label;
   pill.className = 'pill status-'+st.cls;
@@ -1871,7 +1870,7 @@ function updateTargetInfo(){
   // The You-tab summary always reflects the real current day/week, not a browsed day.
   const todayUsed = sumPoints(entriesForDay(todayKey()));
   const ws = startOfWeek(new Date());
-  const wf = weekFlow(ws, todayKey());
+  const wf = weekFlow(ws);
   // Weekly allowance = the 35-point pool plus this week's roll-overs so far.
   $('tAllow').textContent = ptsLabel(WEEKLY_ALLOWANCE + wf.carry) + (wf.carry>0 ? ' · +'+ptsLabel(wf.carry)+' carried over' : '');
   // Weekly total = every day's budget this week + the weekly pool.
@@ -3778,7 +3777,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '21';
+const APP_VERSION = '22';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;

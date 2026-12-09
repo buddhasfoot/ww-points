@@ -75,7 +75,7 @@ WW assigns each member a personal daily target (there's no public formula). This
 - an **approximate calculator** (sex, age, height, weight, activity, goal) — clearly labeled an *estimate*, and
 - a **manual override** (enter your own daily / weekly numbers, e.g. from your WW app).
 
-Weekly pool = `35 + daily carry-overs − daily overages`. The 35 is a fixed weekly allowance; a day that comes in under budget rolls up to 4 of its unused points into the pool, and a day that goes over draws its excess from the pool. Everything resets when the week starts.
+Weekly pool = `35 + daily carry-overs − daily overages`. The 35 is a fixed weekly allowance; a day that comes in under budget rolls up to 4 of its unused points into the pool, and a day that goes over draws its excess from the pool. Everything resets when the week starts. Only days that are **fully in the past** feed the pool — today and future days don't contribute carry-over or overage until the day is over, so a half-finished today never touches the weekly number.
 
 ### Exercise (activity) points
 
