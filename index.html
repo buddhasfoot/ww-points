@@ -843,6 +843,7 @@
   </div>
   <div class="field"><label>Date</label><input id="xDate" type="date"></div>
   <div class="field"><label>Minutes</label><input id="xMin" type="number" inputmode="decimal" min="1" step="5" placeholder="e.g. 45"></div>
+  <div class="field"><label>Steps</label><input id="xSteps" type="number" inputmode="numeric" min="0" step="500" placeholder="e.g. 6000"><div class="hint" style="margin:4px 0 0">Or count steps — 6,000 ≈ 1 hour at light intensity. Steps take priority over minutes.</div></div>
   <div class="seg" id="xIntSeg">
     <button type="button" data-int="light">Light</button>
     <button type="button" data-int="moderate" class="on">Moderate</button>
@@ -1611,9 +1612,8 @@ const $ = id => document.getElementById(id);
 
 function statusFor(used, target){
   if(used > target) return {cls:'danger', label:'over by '+ptsLabel(used-target)};
-  const left = target - used;
-  if(left <= target*0.25) return {cls:'warn', label:ptsLabel(left)+' left · watch it'};
-  return {cls:'ok', label:ptsLabel(left)+' left · on track'};
+  // Stay green until the day is fully used — no intermediate "watch" colour.
+  return {cls:'ok', label:ptsLabel(target-used)+' left · on track'};
 }
 
 function renderTop(){
@@ -1734,7 +1734,7 @@ function renderActivity(){
     return '<div class="ent-row" data-exedit="'+e.id+'">'+
       '<div class="meal-chip">'+esc(cap(e.intensity))+'</div>'+
       '<div class="ent-main"><div class="ent-name">'+esc(e.activity||'Activity')+'</div>'+
-      '<div class="ent-time">'+t+' · '+esc(String(e.minutes||0))+' min</div></div>'+
+      '<div class="ent-time">'+t+' · '+(e.steps ? esc(e.steps.toLocaleString())+' steps' : esc(String(e.minutes||0))+' min')+'</div></div>'+
       '<div class="ent-pts">+'+ptsLabel(e.points||0)+'<span style="font-size:10px;color:var(--muted);font-weight:600"> pts</span></div>'+
       '<button class="ent-del" data-exdel="'+e.id+'" aria-label="delete">✕</button></div>';
   }).join('');
@@ -1935,7 +1935,7 @@ function pastPeriods(unit, count){
     const s = ymd(start), e = ymd(end);
     const food = sumPoints(state.entries.filter(x => x.date>=s && x.date<e));
     const ex   = sumPoints(state.exercise.filter(x => x.date>=s && x.date<e));
-    const daysInBucket = Math.round((+e - +s)/864e5) + 1;
+    const daysInBucket = Math.round((end - start)/864e5);   // days spanned by this bucket (was NaN: +s/+e on ymd strings)
     let target = (state.target.daily||0) * daysInBucket;
     if(unit==='weeks') target += WEEKLY_ALLOWANCE;
     target += ex;
@@ -1993,7 +1993,7 @@ function weeksChart(weeks){
   const bars = weeks.map((w,i)=>{
     const cx = padX + slot*i + slot/2;
     const x = cx - bw/2;
-    const col = w.remaining<0 ? 'var(--danger)' : (w.remaining<=w.target*0.2 ? 'var(--warn)' : 'var(--ok)');
+    const col = w.remaining<0 ? 'var(--danger)' : 'var(--ok)';
     const uh = yOf(w.used), th = yOf(w.target);
     const base = padT + chartH;
     const target = '<line x1="'+(x-3)+'" y1="'+th+'" x2="'+(x+bw+3)+'" y2="'+th+'" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="3 2" opacity=".45"/>';
@@ -2033,7 +2033,6 @@ function renderWeeks(){
   const weeks = pastPeriods(cfg.unit, cfg.count);
   chartEl.innerHTML = weeksChart(weeks);
   const legend = '<div class="legend"><span><i style="background:var(--ok)"></i>on track</span>'+
-    '<span><i style="background:var(--warn)"></i>watch</span>'+
     '<span><i style="background:var(--danger)"></i>over</span>'+
     '<span><i style="background:var(--ink);opacity:.45"></i>allowance</span></div>';
   listEl.innerHTML = weeks.slice().reverse().map(weekRow).join('') + legend;
@@ -2438,6 +2437,7 @@ function openActivitySheet(){
   $('xName').value = '';
   $('xDate').value = selKey();
   $('xMin').value = '';
+  $('xSteps').value = '';
   setExIntensity('moderate');
   updateExPreview();
   openEl($('scrim')); openEl($('xSheet'));
@@ -2451,6 +2451,7 @@ function openEditActivity(id){
   $('xName').value = e.activity || '';
   $('xDate').value = e.date || todayKey();
   $('xMin').value = e.minutes || '';
+  $('xSteps').value = e.steps || '';
   setExIntensity(e.intensity || 'moderate');
   updateExPreview();
   openEl($('scrim')); openEl($('xSheet'));
@@ -2464,22 +2465,34 @@ function currentExIntensity(){
   return on ? on.getAttribute('data-int') : 'moderate';
 }
 function updateExPreview(){
-  $('xPreview').textContent = ptsLabel(exercisePoints($('xMin').value, currentExIntensity())) + ' pts';
+  const steps = +$('xSteps').value || 0;
+  // Step counter: 6000 steps = 1 hour at light intensity, so steps ÷ 100 = minutes.
+  const pts = steps > 0 ? exercisePoints(steps/100, 'light') : exercisePoints($('xMin').value, currentExIntensity());
+  $('xPreview').textContent = ptsLabel(pts) + ' pts';
 }
 function saveActivity(){
   const edited = !!exEditingId;
-  const activity = ($('xName').value||'').trim() || 'Activity';
   const date = $('xDate').value || todayKey();
-  const minutes = Math.max(0, +$('xMin').value || 0);
-  const intensity = currentExIntensity();
-  const points = exercisePoints(minutes, intensity);
-  let row;
+  const steps = Math.max(0, +$('xSteps').value || 0);
+  let activity, minutes, intensity, points, row;
+  if(steps > 0){
+    // Step counter: 6000 steps = 1 hour at light intensity (steps ÷ 100 = minutes).
+    activity = ($('xName').value||'').trim() || 'Steps';
+    minutes = steps/100;
+    intensity = 'light';
+    points = exercisePoints(minutes, intensity);
+    row = {id: edited ? exEditingId : uid(), date, activity, minutes, intensity, points, steps};
+  } else {
+    activity = ($('xName').value||'').trim() || 'Activity';
+    minutes = Math.max(0, +$('xMin').value || 0);
+    intensity = currentExIntensity();
+    points = exercisePoints(minutes, intensity);
+    row = {id: edited ? exEditingId : uid(), date, activity, minutes, intensity, points};
+  }
   if(edited){
-    row = {id:exEditingId, date, activity, minutes, intensity, points};
     const i = state.exercise.findIndex(e=>e.id===exEditingId);
     if(i>=0) state.exercise[i] = row;
   }else{
-    row = {id:uid(), date, activity, minutes, intensity, points};
     state.exercise.push(row);
   }
   save(); closeActivitySheet();
@@ -3687,6 +3700,7 @@ if($('weekStart')) $('weekStart').addEventListener('change', ()=>{
 $('btnAddEx').addEventListener('click', openActivitySheet);
 $('xIntSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) setExIntensity(b.getAttribute('data-int')); });
 $('xMin').addEventListener('input', updateExPreview);
+$('xSteps').addEventListener('input', updateExPreview);
 $('xSave').addEventListener('click', saveActivity);
 $('xDelete').addEventListener('click', ()=>{ if(exEditingId) deleteActivity(exEditingId); });
 // today: edit + delete activity sessions
@@ -3777,7 +3791,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '22';
+const APP_VERSION = '23';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
