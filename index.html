@@ -1679,11 +1679,14 @@ function renderToday(){
 
   renderActivity();
 
-  // 7-day mini
-  const maxD = Math.max(D, 1);
+  // 7-day mini — each day is judged against ITS OWN budget (daily + veggies +
+  // activity): green until that day is fully used, red only once it's over.
+  // (These used to be keyed off the SELECTED day's budget, so the bars flipped
+  // to red just for browsing to a day without activity points.)
   $('weekMini').innerHTML = last7().map(d=>{
-    const h = Math.min(d.used/maxD,1.18)*100;
-    const col = d.used>maxD ? 'var(--danger)' : d.used>maxD*0.75 ? 'var(--warn)' : 'var(--ok)';
+    const b = Math.max(dayBudget(d.date), 1);
+    const h = Math.min(d.used/b,1.18)*100;
+    const col = d.used>b ? 'var(--danger)' : 'var(--ok)';
     return '<div class="d'+(d.isToday?' today':'')+'">'+
       '<div class="bar"><i style="height:'+Math.max(h,4)+'%;background:'+col+'"></i></div>'+
       '<div class="lbl">'+d.dow+'</div>'+
@@ -3791,7 +3794,7 @@ if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
 // service worker
-const APP_VERSION = '23';
+const APP_VERSION = '24';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
