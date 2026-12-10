@@ -388,6 +388,17 @@
     <button type="button" class="bb-x" id="installDismiss" aria-label="Dismiss">×</button>
   </div>
 
+  <!-- Weekly weight check-in reminder -->
+  <div class="backup-banner" id="weightNagBanner">
+    <div class="bb-ico">⚖️</div>
+    <div class="bb-body">
+      <div class="bb-title">Time for your weekly check-in</div>
+      <div class="bb-sub">Log this week's weight to keep your trend and goal pace on track.</div>
+    </div>
+    <button type="button" class="btn small" id="wnNow" style="flex:none">Log weight</button>
+    <button type="button" class="bb-x" id="wnDismiss" aria-label="Dismiss">×</button>
+  </div>
+
   <!-- ============ TODAY ============ -->
   <section class="view active" data-view="today">
     <div class="daynav">
@@ -579,6 +590,10 @@
           <option value="5">Saturday</option>
           <option value="6">Sunday</option>
         </select>
+      </div>
+      <div style="border-top:1px solid var(--line);margin:14px 0 0;padding-top:14px">
+        <label class="check"><input type="checkbox" id="wnEnabled" checked style="width:auto"> Weight check-in reminder</label>
+        <p class="hint" style="margin:6px 0 0">Nags you to log this week's weight until you check in. Dismissing hides it for the week.</p>
       </div>
     </div>
 
@@ -1409,6 +1424,7 @@ const DEFAULT = {
   theme:'auto',
   recipes: [],        // {id, name, servings, ingredients:[{name,amount,unit,points,per100?}], total, perServing}
   backup: {enabled:true, intervalDays:7, lastRun:null},    // weekly auto-backup reminder
+  weightNag: {enabled:true, dismissedWeek:null},           // weekly weight check-in reminder
   trend: {weeks:{unit:'weeks',count:10}, weight:{unit:'months',count:12}}  // chart ranges
 };
 // Normalize the newer optional keys for old saved files / imports.
@@ -1422,6 +1438,8 @@ function withNewKeys(o){
   o.backup = Object.assign({enabled:true, intervalDays:7, lastRun:null}, o.backup||{});
   if(typeof o.backup.intervalDays!=='number' || o.backup.intervalDays<1) o.backup.intervalDays = 7;
   if(o.backup.lastRun!=null && typeof o.backup.lastRun!=='number') o.backup.lastRun = null;
+  o.weightNag = Object.assign({enabled:true, dismissedWeek:null}, o.weightNag||{});
+  if(typeof o.weightNag.dismissedWeek!=='string') o.weightNag.dismissedWeek = null;
   o.trend = Object.assign({weeks:{unit:'weeks',count:10}, weight:{unit:'months',count:12}}, o.trend||{});
   o.trend.weeks  = Object.assign({unit:'weeks', count:10},  o.trend.weeks ||{});
   o.trend.weight = Object.assign({unit:'months',count:12},   o.trend.weight||{});
@@ -1448,7 +1466,7 @@ function load(){
       recent:Array.isArray(s.recent)? s.recent: [],
       theme: s.theme || 'auto',
       recipes:Array.isArray(s.recipes)? s.recipes: [],
-      backup:s.backup, trend:s.trend
+      backup:s.backup, weightNag:s.weightNag, trend:s.trend
     });
   }catch(e){ return JSON.parse(JSON.stringify(DEFAULT)); }
 }
@@ -1861,6 +1879,7 @@ function renderYou(){
     (Array.isArray(p.zeroFoods) && !p.zeroFoods.includes('vegetables')) ? ['vegetables'] : []);
   [...$('zeroFoods').querySelectorAll('input[data-zf]')].forEach(cb => { cb.checked = zf.includes(cb.getAttribute('data-zf')); });
   if($('weekStart')) $('weekStart').value = String(state.weekStartDay||0);
+  updateWeightNagUI();
   updateEstimate();
   updateTargetInfo();
 }
@@ -2106,11 +2125,13 @@ function addWeightCheckin(){
   save();
   $('wVal').value = '';
   renderWeight();
+  showWeightNagBanner();   // this week's check-in is in — the reminder retires
   toast('Check‑in added');
 }
 function deleteWeight(id){
   state.weight = state.weight.filter(w=>w.id!==id);
   save(); renderWeight();
+  showWeightNagBanner();   // if this week's check-in was removed, the reminder comes back
   toast('Check‑in removed');
 }
 function renderWeight(){
@@ -3391,10 +3412,12 @@ function applyImported(s){
     theme: s.theme || 'auto',
     recipes: s.recipes,
     backup: s.backup,
+    weightNag: s.weightNag,
     trend: s.trend,
   });
   save(); applyTheme(); renderAll();
   updateBackupUI(); showBackupBanner();
+  updateWeightNagUI(); showWeightNagBanner();
 }
 function importData(file){
   const r = new FileReader();
@@ -3413,6 +3436,7 @@ function resetAll(){
   backupDismissed = false;
   save(); renderAll(); toast('All data reset');
   updateBackupUI(); showBackupBanner();
+  updateWeightNagUI(); showWeightNagBanner();
 }
 
 /* ---------- weekly backup reminder ---------- */
@@ -3474,6 +3498,34 @@ async function runBackup(){
   document.body.appendChild(a); a.click(); a.remove();
   markSaved();
   finishBackup();
+}
+
+/* ---------- weekly weight check-in reminder ---------- */
+// Shown from the day the week starts until a check-in is logged for that week
+// (or dismissed for the week). Mirrors the backup reminder above.
+function weightNagConfig(){
+  return state.weightNag || {enabled:true, dismissedWeek:null};
+}
+function currentWeekKey(){ return ymd(startOfWeek(new Date())); }
+function checkedInThisWeek(){ return state.weight.some(w => inThisWeek(w.date)); }
+function weightNagDue(){
+  const n = weightNagConfig();
+  if(!n.enabled) return false;
+  if(checkedInThisWeek()) return false;                   // already checked in this week
+  if(n.dismissedWeek === currentWeekKey()) return false; // dismissed for this week
+  return true;
+}
+function updateWeightNagUI(){
+  const en = $('wnEnabled'); if(en) en.checked = !!weightNagConfig().enabled;
+}
+function showWeightNagBanner(){
+  const el = $('weightNagBanner');
+  if(el) el.classList.toggle('show', weightNagDue());
+}
+function dismissWeightNag(){
+  weightNagConfig().dismissedWeek = currentWeekKey();     // hide for the rest of this week
+  save();
+  showWeightNagBanner();
 }
 
 /* ---------- theme ---------- */
@@ -3793,8 +3845,13 @@ $('bkNow').addEventListener('click', runBackup);
 if($('bkNow2')) $('bkNow2').addEventListener('click', runBackup);
 $('bkDismiss').addEventListener('click', ()=>{ backupDismissed = true; showBackupBanner(); });
 
+// weekly weight check-in reminder
+$('wnEnabled').addEventListener('change', e=>{ state.weightNag.enabled = e.target.checked; save(); showWeightNagBanner(); });
+$('wnNow').addEventListener('click', ()=>{ switchTab('weight'); setTimeout(()=>{ const v=$('wVal'); if(v) v.focus(); }, 80); });
+$('wnDismiss').addEventListener('click', dismissWeightNag);
+
 // service worker
-const APP_VERSION = '24';
+const APP_VERSION = '25';
 (function setAppVer(){
   const el = document.getElementById('appVer');
   if(el) el.textContent = 'v' + APP_VERSION;
@@ -3894,6 +3951,8 @@ bootLoadFromFolder();
 renderAll();
 updateBackupUI();
 showBackupBanner();
+updateWeightNagUI();
+showWeightNagBanner();
 </script>
 </body>
 </html>
